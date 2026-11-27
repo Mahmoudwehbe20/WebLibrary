@@ -151,8 +151,11 @@ function renderPartyGame() {
   });
   imposterPanel.hidden = partyGame !== "imposter";
   setup.hidden = partyGame !== "charades";
+  const spectrum = document.getElementById("spectrum");
+  spectrum.hidden = partyGame !== "spectrum";
   if (partyGame === "imposter") renderImposter();
-  else renderCharadesSetup();
+  if (partyGame === "charades") renderCharadesSetup();
+  if (partyGame === "spectrum") renderSpectrum();
 }
 
 function charadesDeckLabel(deck) {

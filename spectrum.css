@@ -1,0 +1,49 @@
+.spectrum { width: min(100%, 560px); padding: 18px; margin-inline: auto; }
+.spectrum[hidden], .spectrum [hidden] { display:none; }
+.spectrum-card { background: linear-gradient(150deg, #8380af16, transparent 65%), var(--panel); }
+.spectrum-head { display:flex; align-items:flex-start; gap:10px; justify-content:space-between; }
+.spectrum-head .chip { flex:none; font-size:11px; padding:6px 8px; }
+.spectrum-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.spectrum-fields label,.spectrum-field,.spectrum-slider { display:block; color:var(--muted); font-size:12px; font-weight:600; min-width:0; }
+.spectrum-fields :is(select,input),.spectrum-field :is(select,input) { display:block; width:100%; margin-top:4px; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px; font-size:16px; }
+.spectrum-field { margin-top:10px; }
+.spectrum-custom form button,.spectrum-pass-side { margin-top:9px; }
+.spectrum-custom-list { list-style:none; padding:0; }
+.spectrum-custom-list li { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 0; border-bottom:1px solid var(--line); font-size:13px; overflow-wrap:anywhere; }
+.spectrum-rules p,.spectrum-muted,.spectrum-card .spectrum-step { font-size:13px; color:var(--muted); }
+.spectrum-card .spectrum-round-label { margin:0 0 5px; font:600 12px var(--mono); }
+.spectrum-scoreboard,.spectrum-trophies { display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:8px; }
+.spectrum-scoreboard > div,.spectrum-trophies > div { display:grid; min-width:0; gap:3px; padding:8px 10px; border:1px solid var(--line); border-radius:9px; background:#0e17225c; }
+.spectrum-scoreboard .is-active { border-color:var(--sage); }
+.spectrum-scoreboard span,.spectrum-trophies span { color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+.spectrum-scoreboard strong,.spectrum-trophies strong { color:var(--text); font:700 22px/1 var(--display); }
+.spectrum-scoreboard small,.spectrum-trophies small { color:var(--muted); font-size:11px; overflow-wrap:anywhere; }
+.spectrum-trophy-title { color:#f5c778; margin-bottom:8px; }
+.spectrum-scale { display:flex; gap:8px; justify-content:space-between; color:var(--text); font:650 14px var(--display); padding:14px 2px 1px; }
+.spectrum-scale span { width:48%; overflow-wrap:anywhere; }
+.spectrum-scale span:last-child { text-align:right; }
+.spectrum-dial { display:block; width:100%; max-height:265px; overflow:visible; user-select:none; }
+.spectrum-dial.is-draggable { cursor:grab; touch-action:none; }
+.spectrum-dial.is-draggable:active { cursor:grabbing; }
+.spectrum-shell { fill:#161d30; stroke:#657390; stroke-width:2; }
+.spectrum-bed { fill:#0d1726; }
+.spectrum-ticks { stroke:#95a3c0; stroke-width:1; }
+.spectrum-zone { stroke:#17273b; stroke-width:1.2; }
+.spectrum-zone.zone-0,.spectrum-zone.zone-4 { fill:#65b2c9; }
+.spectrum-zone.zone-1,.spectrum-zone.zone-3 { fill:#b3a4ec; }
+.spectrum-zone.zone-2 { fill:#f4cf7a; }
+.spectrum-zone-score { fill:#111b2b; font:700 11px var(--mono); text-anchor:middle; dominant-baseline:central; }
+.spectrum-lid { stroke:#7a88a355; stroke-width:2; }
+.spectrum-lid-label { fill:#97a7c0; text-anchor:middle; font:700 11px var(--mono); letter-spacing:.18em; }
+.spectrum-card[data-phase=pass] .spectrum-lid { animation:spectrum-cover .24s ease-out; transform-origin:200px 174px; }
+.spectrum-needle { fill:#e2f6f1; stroke:#0a202c; stroke-width:1.5; }
+.spectrum-hub { fill:#3e546a; stroke:#a6dfd7; stroke-width:2; }
+.spectrum-hub-center { fill:#afe5d4; }
+.spectrum-rotor { transform-origin:200px 174px; animation:spectrum-rotation 1.12s cubic-bezier(.13,.43,.2,1) forwards; }
+.spectrum-slider { margin:7px 0 4px; }
+.spectrum-slider input { display:block; margin:8px 0; }
+.spectrum-reveal-readout { display:grid; text-align:center; gap:4px; padding:8px; }
+.spectrum-reveal-readout strong { color:#f4cf7a; font:700 29px var(--display); }
+.spectrum-reveal-readout span { color:var(--muted); font-size:13px; }
+@keyframes spectrum-rotation { to { transform:rotate(var(--spectrum-rotation)); } }
+@keyframes spectrum-cover { from { transform:scaleY(.08); } to { transform:scaleY(1); } }

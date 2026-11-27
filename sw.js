@@ -1,5 +1,5 @@
-const CACHE = "weblib-v8";
-const SHELL = ["./", "./manifest.webmanifest?version=6", "./extras.js?version=5", "./extras.css?version=5", "./wallpapers.js?version=5", "./charades.js?version=8", "./charades.css?version=8"];
+const CACHE = "weblib-v9";
+const SHELL = ["./", "./manifest.webmanifest?version=6", "./extras.js?version=5", "./extras.css?version=5", "./wallpapers.js?version=5", "./charades.js?version=9", "./charades.css?version=8","./spectrum.js?version=9","./spectrum.css?version=9"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -20,7 +20,7 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  if (/\/(?:extras\.(js|css)|wallpapers\.js|charades\.(js|css)|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(?:extras\.(js|css)|wallpapers\.js|(?:charades|spectrum)\.(js|css)|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
     return;
   }

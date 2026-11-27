@@ -181,6 +181,7 @@
 </style>
 <link rel="stylesheet" href="extras.css?version=5">
 <link rel="stylesheet" href="charades.css?version=8">
+<link rel="stylesheet" href="spectrum.css?version=9">
 </head>
 <body>
 <div id="wallpaper" data-scene="plain" aria-hidden="true"><canvas id="wallpaper-canvas"></canvas></div>
@@ -235,9 +236,11 @@
     <div class="party-picker" role="group" aria-label="Choose a party game">
       <button type="button" class="chip" data-party-game="imposter" aria-pressed="true">Imposter</button>
       <button type="button" class="chip" data-party-game="charades" aria-pressed="false">Charades</button>
+      <button type="button" class="chip" data-party-game="spectrum" aria-pressed="false">Spectrum</button>
     </div>
     <div id="imposter" class="imposter"></div>
     <div id="charades-setup" class="imposter" hidden></div>
+    <div id="spectrum" class="spectrum" hidden></div>
   </section>
 
   <section id="view-library" style="display:none">
@@ -324,7 +327,8 @@
 
 <script src="extras.js?version=5"></script>
 <script src="wallpapers.js?version=5"></script>
-<script src="charades.js?version=8"></script>
+<script src="charades.js?version=9"></script>
+<script src="spectrum.js?version=9"></script>
 <script>
 const store={
   async get(k){
@@ -1018,6 +1022,7 @@ async function rollSpin(){
   initExtras();
   initWallpapers();
   initCharades();
+  initSpectrum();
   if(Object.values(state.shelves).some(shelf=>shelf.status==="played"))state.vibe="foryou";
   document.getElementById("q").addEventListener("input",e=>{state.q=e.target.value;debouncedLoad()});
   document.getElementById("vibeq").addEventListener("input",e=>{state.mood=e.target.value;renderVibes();debouncedLoad()});

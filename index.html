@@ -19,6 +19,7 @@
     --text:#ece7d6; --muted:#9aa380; --faint:#6c7355;
     --sage:#a7c080; --moss:#7d9655; --bark:#b08458; --clay:#c98a4b; --honey:#d9a85c; --stream:#7fb0a6; --berry:#c98ba0;
     --playing:#8fb35a; --want:#7fb0a6; --wife:#c98ba0; --played:#d9a85c; --dropped:#8a7e6b;
+    --accent-fg:#1c2113; --headtop:#171b10; --nav:rgba(20,23,14,.92);
     --display:'Space Grotesk',system-ui,sans-serif; --mono:'Space Mono',ui-monospace,monospace; --body:'Inter',system-ui,sans-serif;
     --r:14px; --safe-t:env(safe-area-inset-top); --safe-b:env(safe-area-inset-bottom);
   }
@@ -28,7 +29,7 @@
   #app{max-width:760px;margin:0 auto;min-height:100vh;padding-bottom:calc(78px + var(--safe-b))}
 
   header{position:sticky;top:0;z-index:20;padding:calc(14px + var(--safe-t)) 18px 12px;
-    background:linear-gradient(180deg,#171b10 0%, rgba(20,23,14,.92) 70%, rgba(20,23,14,0));backdrop-filter:blur(8px)}
+    background:linear-gradient(180deg,var(--headtop) 0%, var(--nav) 70%, transparent);backdrop-filter:blur(8px)}
   header::before{content:"";position:absolute;top:-30px;left:-10%;width:60%;height:120px;pointer-events:none;
     background:radial-gradient(ellipse at top left,rgba(167,192,128,.12),transparent 70%)}
   .marquee{display:flex;align-items:baseline;justify-content:space-between;gap:12px;position:relative;z-index:1}
@@ -61,6 +62,16 @@
   .resultmeta .live{color:var(--sage)} .resultmeta .demo{color:var(--honey)}
   .resultmeta a{color:var(--stream);cursor:pointer;text-decoration:underline}
 
+  .vibe-search{margin:4px 18px 8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+  .vibe-search label{display:block;color:var(--text);font-weight:600;margin-bottom:6px}
+  .vibe-search input{width:100%;min-width:0;padding:9px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;font:inherit}
+  .vibe-search .chips{margin-top:8px}
+  button.chip{font-family:inherit}
+  .match-reason{margin-top:6px;color:var(--sage);font-size:11px;line-height:1.4}
+  #cover-mode{width:100%;margin-top:6px;padding:8px;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;font:inherit}
+  #rollbtn:disabled{opacity:.65;cursor:wait}
+  .cover-note{position:absolute;bottom:9px;left:9px;font-size:10px;color:var(--muted)}
+  .famwrap .vibe-search{margin:0 auto 16px;max-width:440px;text-align:left}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:10px 18px 30px}
   @media(min-width:560px){.grid{grid-template-columns:1fr 1fr 1fr}}
   .card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .12s ease,border-color .12s ease}
@@ -104,12 +115,12 @@
   .fambtns{display:flex;gap:10px;margin-top:16px}
   .fambtns button{flex:1;border-radius:11px;padding:12px;font-family:var(--display);font-weight:600;font-size:14px;cursor:pointer;border:1px solid var(--line)}
   .fambtns .again{background:var(--bg);color:var(--text)}
-  .fambtns .add{background:var(--sage);color:#1c2113;border-color:var(--sage)}
-  .rollbtn{width:100%;max-width:440px;margin:18px auto 0;display:block;background:var(--sage);color:#1c2113;border:none;font-family:var(--display);font-weight:700;font-size:16px;letter-spacing:.02em;padding:15px;border-radius:13px;cursor:pointer;transition:transform .1s}
+  .fambtns .add{background:var(--sage);color:var(--accent-fg);border-color:var(--sage)}
+  .rollbtn{width:100%;max-width:440px;margin:18px auto 0;display:block;background:var(--sage);color:var(--accent-fg);border:none;font-family:var(--display);font-weight:700;font-size:16px;letter-spacing:.02em;padding:15px;border-radius:13px;cursor:pointer;transition:transform .1s}
   .rollbtn:active{transform:scale(.98)}
   .famtoggle{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:18px;color:var(--muted);font-size:14px}
 
-  nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(20,23,14,.92);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:var(--safe-b);display:flex}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--nav);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:var(--safe-b);display:flex}
   nav .max{max-width:760px;margin:0 auto;display:flex;width:100%}
   nav button{flex:1;background:none;border:none;color:var(--muted);padding:11px 0 9px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font-family:var(--display);font-size:11px;font-weight:600;letter-spacing:.04em}
   nav button.on{color:var(--sage)}
@@ -131,7 +142,7 @@
   .flabel .val{color:var(--sage);float:right;text-transform:none}
   .chips{display:flex;flex-wrap:wrap;gap:8px}
   .chip{font-family:var(--body);font-size:13px;padding:7px 13px;border-radius:20px;border:1px solid var(--line);background:var(--bg);color:var(--muted);cursor:pointer;user-select:none}
-  .chip.on{background:var(--sage);color:#1c2113;border-color:var(--sage);font-weight:600}
+  .chip.on{background:var(--sage);color:var(--accent-fg);border-color:var(--sage);font-weight:600}
   .toggle{display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--line)}
   .toggle:last-child{border-bottom:none}
   .toggle .t{font-family:var(--body);font-size:15px}
@@ -154,7 +165,7 @@
   .dmeta .esrb{color:var(--text);border:1px solid var(--line);border-radius:4px;padding:0 5px}
   .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;background:var(--bg);padding:4px;border-radius:11px;border:1px solid var(--line)}
   .seg button{border:none;background:none;color:var(--muted);font-family:var(--display);font-weight:600;font-size:12px;padding:9px 4px;border-radius:8px;cursor:pointer;letter-spacing:.02em}
-  .seg button.on{color:#161a10}
+  .seg button.on{color:var(--accent-fg)}
   .stars{display:flex;gap:6px;margin-top:10px}
   .stars span{font-size:28px;color:var(--faint);cursor:pointer;line-height:1;transition:color .12s,transform .12s}
   .stars span.on{color:var(--honey)}
@@ -173,6 +184,9 @@
   .savebtn{width:100%;margin-top:18px;background:var(--bark);border:none;color:#241809;font-family:var(--display);font-weight:700;font-size:15px;padding:13px;border-radius:12px;cursor:pointer}
   .status{font-family:var(--mono);font-size:11px;margin-top:10px;text-align:center;color:var(--faint)}
 
+  .swatches{display:flex;gap:10px}
+  .swatch{flex:1;display:flex;flex-direction:column;gap:7px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);align-items:center}
+  .swatch input[type=color]{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;padding:3px}
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -203,7 +217,13 @@
         <input id="q" placeholder="Search every game…" autocomplete="off"></div>
       <button class="filterbtn" id="filterbtn-discover" onclick="openFilters()"><span class="dot"></span>Filters</button>
     </div>
-    <div class="resultmeta" id="resultmeta"></div>
+    <div class="bar" style="padding-top:0;padding-bottom:0"><div class="chips" id="viberow"></div></div>
+    <div class="vibe-search">
+      <label for="vibeq">What are you in the mood for?</label>
+      <input id="vibeq" placeholder="Cozy farming, couch co-op, Zelda-like…" maxlength="120" autocomplete="off">
+      <div class="chips" id="vibeprompts"></div>
+    </div>
+    <div class="resultmeta" id="resultmeta" aria-live="polite"></div>
     <div class="grid" id="results"></div>
   </section>
 
@@ -214,9 +234,13 @@
         <button id="spin-family" onclick="setSpinMode('family')">Family<span class="sub">3+ · local party</span></button>
       </div>
       <p class="famintro" id="spinintro"></p>
-      <div id="familyCard"></div>
-      <button class="rollbtn" onclick="rollSpin()">🎲 Spin a game</button>
-      <div class="famtoggle" id="kidrow" style="display:none"><span>Kid-friendly only</span><div class="sw" id="kidsw" onclick="toggleKid()"></div></div>
+      <div class="vibe-search">
+        <label for="spinvibe">Vibe for this spin <small>(optional)</small></label>
+        <input id="spinvibe" placeholder="Cozy, chaotic party, puzzles…" maxlength="120" autocomplete="off">
+      </div>
+      <div id="familyCard" aria-live="polite"></div>
+      <button class="rollbtn" id="rollbtn" onclick="rollSpin()">🎲 Spin a game</button>
+      <div class="famtoggle" id="kidrow" style="display:none"><span>Kid-friendly only (ESRB E or E10+)</span><button type="button" class="sw" id="kidsw" aria-label="Kid-friendly only" aria-pressed="false" onclick="toggleKid()"></button></div>
     </div>
   </section>
 
@@ -253,9 +277,21 @@
     <div class="field"><label>Status</label><div class="status" id="connstatus" style="text-align:left;margin-top:0"></div></div>
     <div class="field"><label>Custom data source (optional)</label>
       <input id="dsinput" placeholder="https://your-worker.workers.dev" autocomplete="off" spellcheck="false"></div>
-    <div class="help">When deployed to Cloudflare Pages this app calls its own <code>/api/games</code> automatically — no URL needed. Only fill this in to point at a <b>separate</b> Worker. Leave blank to use the bundled function (or the starter set offline).</div>
+    <div class="help">Leave blank to use the built-in catalog endpoint. Enter a URL to use a separate catalog Worker. The app uses its starter catalog if the endpoint is unavailable.</div>
     <button class="savebtn" onclick="saveSettings()">Save &amp; reload data</button>
     <div class="status" id="dsstatus"></div>
+
+    <div class="field" style="margin-top:26px;border-top:1px solid var(--line);padding-top:18px"><label>Appearance — web emblem</label>
+      <div class="chips" id="motifchips"></div></div>
+    <div class="field"><label>Theme preset</label><div class="chips" id="presetchips"></div></div>
+    <div class="field"><label>Custom colors</label>
+      <div class="swatches">
+        <label class="swatch">Background<input type="color" id="c-bg" oninput="setCustomColor('bg',this.value)"></label>
+        <label class="swatch">Accent<input type="color" id="c-accent" oninput="setCustomColor('accent',this.value)"></label>
+        <label class="swatch">Highlight<input type="color" id="c-highlight" oninput="setCustomColor('highlight',this.value)"></label>
+      </div>
+      <button class="clearbtn" style="margin-top:14px" onclick="saveCustomPreset()">Save these as a preset</button>
+    </div>
   </div></div>
 
 <script>
@@ -291,6 +327,41 @@ const SAMPLE=[
  g(24,"Baldur's Gate 3",2023,4.6,96,["RPG"],["singleplayer","co-op","multiplayer","local co-op","split screen"],"M",["PC","PlayStation 5","Xbox Series X/S"],"1–4"),
 ];
 function g(id,name,year,rating,mc,genres,tags,esrb,platforms,players){return{id,name,year,rating,metacritic:mc,genres,tags,esrb,platforms:platforms||[],players:players||null,image:null}}
+const STARTER_DETAILS={
+  1:["open-world","exploration","zelda-like"], 3:["cozy","farming","relaxing"], 4:["roguelike","fast-paced"],
+  5:["puzzle-solving","comedy"], 6:["puzzle-solving","platformer","teamwork"], 7:["souls-like","metroidvania","dark fantasy"],
+  8:["cooking","party","chaotic"], 9:["souls-like","dark fantasy","difficult"], 10:["platformer","pixel graphics","difficult"],
+  11:["crafting","building","survival","open-world"], 12:["shooter","split screen"], 13:["platformer","exploration","3d platformer"],
+  14:["difficult","boss rush"], 15:["open-world","story rich","nudity"], 16:["crafting","building","pixel graphics"],
+  18:["story rich","pixel graphics"], 21:["horror"], 22:["cozy","relaxing","building"], 23:["story rich","choices matter"],
+  24:["story rich","choices matter","nudity"]
+};
+SAMPLE.forEach(game=>game.tags.push(...(STARTER_DETAILS[game.id]||[])));
+const additionalStarter=[
+  [-1,"Split Fiction",2025,["Adventure","Platformer"],["local co-op","puzzle-solving","teamwork","split screen"],["PC","PlayStation 5","Xbox Series X/S","Nintendo Switch 2"],"2","T","Split Fiction (video game)"],
+  [-2,"Unravel Two",2018,["Puzzle","Platformer"],["local co-op","cozy","puzzle-solving","teamwork"],["PC","PlayStation 4","Xbox One","Nintendo Switch"],"1–2","E","Unravel Two"],
+  [-3,"Moving Out 2",2023,["Party","Simulation"],["local co-op","local multiplayer","comedy","chaotic"],["PC","PlayStation 5","Xbox Series X/S","Nintendo Switch"],"1–4","E","Moving Out 2"],
+  [-4,"Super Mario Bros. Wonder",2023,["Platformer"],["local co-op","local multiplayer","cozy","platformer"],["Nintendo Switch"],"1–4","E","Super Mario Bros. Wonder"],
+  [-5,"Boomerang Fu",2020,["Party","Action"],["local multiplayer","chaotic","fast-paced"],["PC","Nintendo Switch","Xbox One","PlayStation 4"],"1–6","E","Boomerang Fu"],
+  [-6,"Teenage Mutant Ninja Turtles: Shredder's Revenge",2022,["Arcade","Action"],["local co-op","local multiplayer","pixel graphics","beat 'em up"],["PC","Nintendo Switch","PlayStation 4","Xbox One"],"1–6","E10","Teenage Mutant Ninja Turtles: Shredder's Revenge"],
+  [-7,"Tunic",2022,["Adventure","Puzzle"],["zelda-like","exploration","puzzle-solving","difficult"],["PC","Nintendo Switch","PlayStation 5","Xbox Series X/S"],"1","E10","Tunic (video game)"],
+  [-8,"A Short Hike",2019,["Adventure","Indie"],["cozy","relaxing","exploration","pixel graphics"],["PC","Nintendo Switch","PlayStation 4","Xbox One"],"1","E","A Short Hike"],
+  [-9,"Spiritfarer",2020,["Simulation","Adventure"],["local co-op","cozy","crafting","story rich","farming"],["PC","Nintendo Switch","PlayStation 4","Xbox One"],"1–2","T","Spiritfarer"],
+  [-10,"Sackboy: A Big Adventure",2020,["Platformer"],["local co-op","local multiplayer","3d platformer","teamwork"],["PC","PlayStation 5","PlayStation 4"],"1–4","E","Sackboy: A Big Adventure"],
+  [-11,"Rayman Legends",2013,["Platformer"],["local co-op","local multiplayer","fast-paced"],["PC","Nintendo Switch","PlayStation 4","Xbox One"],"1–4","E10","Rayman Legends"],
+  [-12,"Lovers in a Dangerous Spacetime",2015,["Action","Party"],["local co-op","local multiplayer","chaotic","teamwork"],["PC","Nintendo Switch","PlayStation 4","Xbox One"],"1–4","E10","Lovers in a Dangerous Spacetime"],
+  [-13,"A Hat in Time",2017,["Platformer","Adventure"],["local co-op","3d platformer","exploration","comedy"],["PC","Nintendo Switch","PlayStation 4","Xbox One"],"1–2","T","A Hat in Time"],
+  [-14,"Outer Wilds",2019,["Adventure","Puzzle"],["exploration","open-world","story rich","puzzle-solving"],["PC","Nintendo Switch","PlayStation 4","Xbox One"],"1","E10","Outer Wilds"],
+  [-15,"Dave the Diver",2023,["Simulation","Adventure"],["cozy","relaxing","exploration","pixel graphics","cooking"],["PC","Nintendo Switch","PlayStation 5","PlayStation 4"],"1","E10","Dave the Diver"],
+  [-16,"PlateUp!",2022,["Simulation","Party"],["local co-op","local multiplayer","cooking","chaotic","roguelike"],["PC","Nintendo Switch","PlayStation 5","Xbox Series X/S"],"1–4","E","PlateUp!"],
+  [-17,"Sea of Stars",2023,["RPG","Adventure"],["local co-op","pixel graphics","story rich","turn-based"],["PC","Nintendo Switch","PlayStation 5","Xbox Series X/S"],"1–3","E10","Sea of Stars (video game)"],
+  [-18,"Kirby and the Forgotten Land",2022,["Platformer","Adventure"],["local co-op","cozy","3d platformer","exploration"],["Nintendo Switch"],"1–2","E10","Kirby and the Forgotten Land"],
+  [-19,"Super Mario Party Jamboree",2024,["Party"],["local multiplayer","chaotic","minigames"],["Nintendo Switch"],"1–4","E","Super Mario Party Jamboree"],
+  [-20,"The Legend of Zelda: Link's Awakening",2019,["Adventure","Puzzle"],["zelda-like","exploration","puzzle-solving","cozy"],["Nintendo Switch"],"1","E","The Legend of Zelda: Link's Awakening (2019 video game)"]
+];
+for(const [id,name,year,genres,tags,platforms,players,esrb,wiki] of additionalStarter){
+  SAMPLE.push({...g(id,name,year,0,null,genres,tags,esrb,platforms,players),wiki});
+}
 const WIKI={4:"Hades (video game)",6:"It Takes Two (video game)",10:"Celeste (video game)",14:"Cuphead",20:"Sonic the Hedgehog (1991 video game)",23:"Disco Elysium"};
 SAMPLE.forEach(s=>{if(WIKI[s.id])s.wiki=WIKI[s.id]});
 
@@ -301,31 +372,69 @@ const SHELVES={
   played:{label:"Played",short:"Played",color:"var(--played)"},
   dropped:{label:"Dropped",short:"Dropped",color:"var(--dropped)"}
 };
-const DEF_FILTERS=()=>({minRating:0,minMc:0,minYear:1980,maxYear:2026,single:false,coop:false,multi:false,local:false,esrb:[],genres:[],platforms:[],sort:"-rating"});
-const state={view:"discover",q:"",libQ:"",dataSourceUrl:"",source:"sample",lastFetch:[],shelves:{},filters:DEF_FILTERS(),libFilter:"all",detailGame:null,familyKid:false,spinMode:"wife",familyPick:null,page:1,hasMore:false,loading:false,count:0};
+const DEF_FILTERS=()=>({minRating:0,minMc:0,minYear:1980,maxYear:2026,single:false,coop:false,multi:false,local:false,esrb:[],genres:[],platforms:[]});
+const state={view:"discover",q:"",libQ:"",dataSourceUrl:"",source:"sample",lastFetch:[],shelves:{},filters:DEF_FILTERS(),libFilter:"all",detailGame:null,familyKid:false,spinMode:"wife",familyPick:null,page:1,hasMore:false,loading:false,count:0,vibe:"trending",surpriseOffset:0,mood:"",spinMood:"",coverMode:"flagged",hiddenCovers:[],spinHistory:{wife:[],family:[]}};
 
 function fromRawg(x){return{id:x.id,name:x.name,year:x.released?+String(x.released).slice(0,4):null,rating:x.rating||0,metacritic:x.metacritic??null,
-  genres:(x.genres||[]).map(z=>z.name),tags:(x.tags||[]).map(z=>String(z.name).toLowerCase()),
-  esrb:x.esrb_rating?shortEsrb(x.esrb_rating.name):null,platforms:(x.platforms||[]).map(p=>p.platform&&p.platform.name).filter(Boolean),players:null,image:x.background_image||null}}
+  added:x.added||0,ratingsCount:x.ratings_count||0,
+  genres:(x.genres||[]).map(z=>z.name),tags:(x.tags||[]).flatMap(z=>[z.name,z.slug]).filter(Boolean).map(z=>String(z).toLowerCase()),
+  esrb:x.esrb_rating?shortEsrb(x.esrb_rating.name):null,platforms:(x.platforms||[]).map(p=>p.platform&&p.platform.name).filter(Boolean),players:x.players??null,image:x.background_image||null}}
 function shortEsrb(n){n=String(n).toLowerCase();if(n.includes("everyone 10"))return"E10";if(n.includes("everyone"))return"E";if(n.includes("teen"))return"T";if(n.includes("mature"))return"M";if(n.includes("adults"))return"AO";return null}
 
-const isCoop=g=>g.tags.some(t=>t.includes("co-op")||t.includes("coop")||t.includes("cooperative"));
+const isCoop=g=>g.tags.some(t=>/\b(?:co ?op|cooperative)\b/.test(normalize(t)));
 const isMulti=g=>g.tags.some(t=>t.includes("multiplayer")||t.includes("multi-player"))||g.genres.includes("Massively Multiplayer");
-const isLocal=g=>g.tags.some(t=>t.includes("local")||t.includes("split screen")||t.includes("splitscreen")||t.includes("couch"));
+const localCoop=game=>game.tags.some(tag=>/^(?:local|couch|split ?screen) co ?op(?:erative)?$/.test(normalize(tag)))||
+  game.tags.some(tag=>/^(?:split ?screen|shared screen)$/.test(normalize(tag)))&&isCoop(game);
+const isLocal=g=>localCoop(g)||g.tags.some(t=>/^(?:local multiplayer|couch multiplayer|split ?screen|shared screen)$/.test(normalize(t)));
+const normalize=value=>String(value??"").toLowerCase().replace(/[’']/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const coverKey=game=>normalize(game.name)+":"+String(game.year||"");
+function nudityFlag(game){
+  const starter=SAMPLE.find(entry=>coverKey(entry)===coverKey(game));
+  return game.esrb==="AO"||[...game.tags,...(starter?.tags||[])].some(tag=>/\b(?:nudity|nude|hentai|porn(?:ography)?|sexual content|explicit sexual)\b/.test(normalize(tag)));
+}
+function coverBlocked(game){
+  return state.coverMode==="all"||state.hiddenCovers.includes(coverKey(game))||(state.coverMode==="flagged"&&nudityFlag(game));
+}
+function gameImage(game,lazy=false){
+  if(coverBlocked(game))return '<span class="cover-note">Artwork hidden</span>';
+  if(!game.image)return "";
+  return `<img src="${esc(game.image)}" ${lazy?'loading="lazy"':""} alt="" onerror="this.remove()">`;
+}
+function repaintCovers(){
+  renderResults();renderLibrary();renderSpinCard();
+  if(state.detailGame&&document.getElementById("detailsheet").classList.contains("show"))renderDetail();
+}
+function setCoverMode(mode){
+  state.coverMode=mode;store.set("weblib:cover-mode",mode);
+  renderFilterBody();repaintCovers();
+}
+function toggleHiddenCover(){
+  if(!state.detailGame)return;
+  const key=coverKey(state.detailGame);
+  state.hiddenCovers=state.hiddenCovers.includes(key)?state.hiddenCovers.filter(value=>value!==key):[...state.hiddenCovers,key];
+  store.set("weblib:hidden-covers",JSON.stringify(state.hiddenCovers));
+  repaintCovers();
+}
 function allGenres(list){const s=new Set();list.forEach(g=>g.genres.forEach(x=>s.add(x)));return[...s].sort()}
-function allPlatforms(list){const s=new Set();list.forEach(g=>g.platforms.forEach(x=>s.add(x)));return[...s].sort()}
 
 let imgDebounce=null;
-function imagesUpdated(){clearTimeout(imgDebounce);imgDebounce=setTimeout(()=>{state.view==="discover"?renderResults():state.view==="library"?renderLibrary():state.familyPick&&renderSpinCard()},220)}
+function imagesUpdated(game){
+  if(state.detailGame===game&&document.getElementById("detailsheet").classList.contains("show")){
+    const cover=document.querySelector("#detailbody .dcover");
+    if(cover&&!coverBlocked(game)&&!cover.querySelector("img"))cover.insertAdjacentHTML("beforeend",gameImage(game));
+  }
+  clearTimeout(imgDebounce);
+  imgDebounce=setTimeout(()=>{state.view==="discover"?renderResults():state.view==="library"?renderLibrary():renderSpinCard()},220);
+}
 async function enrichImage(game){
-  if(!game||game.image||game._tried)return;game._tried=true;
-  const ck="weblib:img:"+game.id;const cached=await store.get(ck);
-  if(cached!==null){if(cached!=="none"){game.image=cached;imagesUpdated()}return}
+  if(!game||coverBlocked(game)||game.image||game._tried)return;game._tried=true;
+  const ck="weblib:img:"+coverKey(game);const cached=await store.get(ck);
+  if(cached!==null){if(cached!=="none"){game.image=cached;imagesUpdated(game)}return}
   try{
     const u=`https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=500&redirects=1&origin=*&titles=${encodeURIComponent(game.wiki||game.name)}`;
     const r=await fetch(u);const d=await r.json();const pages=d&&d.query&&d.query.pages||{};
     const first=Object.values(pages)[0]||{};const src=first.thumbnail?first.thumbnail.source:null;
-    if(src){game.image=src;await store.set(ck,src);imagesUpdated()}else{await store.set(ck,"none")}
+    if(src){game.image=src;await store.set(ck,src);imagesUpdated(game)}else{await store.set(ck,"none")}
   }catch(e){game._tried=false}
 }
 function enrichList(list){list.forEach(g=>{if(!g.image)enrichImage(g)})}
@@ -346,37 +455,179 @@ function famMatch(game,name){const p=PARENTS.find(x=>x.name===name);if(!p)return
 
 function endpointURL(){const c=state.dataSourceUrl.trim();if(c)return c;
   try{if(typeof location!=="undefined"&&/^https?:/.test(location.origin))return location.origin.replace(/\/$/,"")+"/api/games"}catch(e){}return ""}
-function buildURL(page){
-  const u=new URL(endpointURL(),location.href);const f=state.filters;
-  if(state.q)u.searchParams.set("search",state.q);
-  u.searchParams.set("ordering",f.sort==="random"?"-rating":f.sort);
-  if(f.minYear>1980||f.maxYear<2026)u.searchParams.set("dates",`${f.minYear}-01-01,${f.maxYear}-12-31`);
-  if(f.minMc)u.searchParams.set("metacritic",`${f.minMc},100`);
-  if(f.genres.length)u.searchParams.set("genres",f.genres.map(genreSlug).join(","));
-  if(f.platforms.length){const ids=f.platforms.map(famId).filter(v=>v!=null);if(ids.length)u.searchParams.set("parent_platforms",ids.join(","))}
-  u.searchParams.set("page",page);u.searchParams.set("page_size","40");
-  return u.toString();
+const MOODS=[
+  {label:"Cozy", aliases:["cozy","cosy","relaxing","chill","wholesome"], tags:["relaxing","wholesome","cozy"]},
+  {label:"Farming", aliases:["farming","farm sims","farm sim","farm"], tags:["farming","farming-sim"]},
+  {label:"Couch co-op", aliases:["couch co op","local co op","couch coop","local coop","split screen","splitscreen","same screen"], tags:["local-co-op","split-screen"], test:localCoop},
+  {label:"Co-op", aliases:["co op","coop","cooperative"], tags:["co-op"], test:isCoop},
+  {label:"Party", aliases:["chaotic","party","minigames"], tags:["party","party-game","minigames"]},
+  {label:"Zelda-like", aliases:["zelda like","like zelda","like majoras mask","like ocarina of time","like breath of the wild"], tags:["zelda-like","exploration"], test:g=>hasFeature(g,"zelda-like")||g.genres.includes("Adventure")&&hasFeature(g,"exploration")&&hasFeature(g,"puzzle-solving")},
+  {label:"3D platformer", aliases:["3d platformer","like mario 64","like super mario 64"], tags:["3d-platformer","3d-platforming"]},
+  {label:"Story-rich", aliases:["story rich","story driven","story","narrative","cinematic"], tags:["story-rich","choices-matter"]},
+  {label:"Pixel art", aliases:["pixel art","pixel graphics","pixel"], tags:["pixel-graphics","pixel-art"]},
+  {label:"Open world", aliases:["open world","free roam"], tags:["open-world"]},
+  {label:"Puzzles", aliases:["puzzle solving","puzzles","puzzle"], tags:["puzzle-solving","puzzle"]},
+  {label:"Souls-like", aliases:["souls like","soulslike","like dark souls"], tags:["souls-like"]},
+  {label:"Horror", aliases:["horror","scary","spooky"], tags:["horror","survival-horror"]},
+  {label:"Roguelike", aliases:["roguelike","roguelite"], tags:["roguelike","roguelite"]},
+  {label:"Crafting", aliases:["crafting","building","base building"], tags:["crafting","building","base-building"]},
+  {label:"Fast-paced", aliases:["fast paced","fast","action packed"], tags:["fast-paced"]},
+  {label:"Local multiplayer", aliases:["local multiplayer","same room"], tags:["local-multiplayer"], test:isLocal}
+];
+const MOOD_PROMPTS=["Cozy farming","Couch co-op","Zelda-like","Story-rich","Chaotic party"];
+const MOOD_FILLER=new Set("a an and are be for game games i in is like looking me of some something that the to want with vibe feel play fun good".split(" "));
+function parseMood(query){
+  const text=` ${normalize(query)} `;
+  let remaining=text;
+  const terms=[];
+  const aliases=MOODS.flatMap(mood=>mood.aliases.map(alias=>({mood,alias}))).sort((a,b)=>b.alias.length-a.alias.length);
+  for(const {mood,alias} of aliases){
+    if(!remaining.includes(` ${alias} `))continue;
+    if(!terms.includes(mood))terms.push(mood);
+    remaining=remaining.replaceAll(` ${alias} `," ");
+  }
+  for(const word of new Set(remaining.trim().split(/\s+/))){
+    if(!word||MOOD_FILLER.has(word))continue;
+    const prefix=word.replace(/s$/,"");
+    terms.push({label:word,tags:[word],test:g=>[g.name,...g.genres,...g.tags,...g.platforms].some(value=>normalize(value).split(" ").some(part=>part.replace(/s$/,"")===prefix))});
+  }
+  return terms;
 }
-async function fetchPage(page){
-  try{const r=await fetch(buildURL(page));if(!r.ok)throw 0;const d=await r.json();if(!d||!d.results)throw 0;
-    return{games:d.results.map(fromRawg),count:d.count||0,hasNext:!!d.next}}catch(e){return{error:true}}
+function hasFeature(game,feature){
+  const needle=normalize(feature);
+  if(!needle)return false;
+  return [...game.tags,...game.genres].some(value=>` ${normalize(value)} `.includes(` ${needle} `));
 }
-async function loadFirst(){
-  const ep=endpointURL();
-  if(!ep){state.source="sample";state.lastFetch=SAMPLE.slice();state.count=SAMPLE.length;state.hasMore=false;state.page=1;renderResults();return}
-  state.loading=true;state.page=1;state.hasMore=true;state.lastFetch=[];renderResults();
-  const res=await fetchPage(1);state.loading=false;
-  if(res.error){state.source="sample";state.lastFetch=SAMPLE.slice();state.count=SAMPLE.length;state.hasMore=false}
-  else{state.source="live";state.lastFetch=res.games;state.count=res.count;state.hasMore=res.hasNext}
+function moodMatches(game,terms){
+  return terms.every(term=>term.test?term.test(game):term.tags.some(tag=>hasFeature(game,tag)));
+}
+const GENERIC_TAG=/^(?:single ?player|multi ?player|co ?op|local (?:co ?op|multiplayer)|split ?screen|steam.*|full controller support|controller|achievements|cloud saves|online.*|localization)$/;
+function tasteFeatures(game){
+  const starter=SAMPLE.find(entry=>coverKey(entry)===coverKey(game));
+  return new Map([
+    ...[...new Set([...(starter?.tags||[]),...game.tags].map(normalize))].filter(tag=>tag&&!GENERIC_TAG.test(tag)).map(tag=>["t:"+tag,2]),
+    ...game.genres.map(genre=>["g:"+normalize(genre),1])
+  ]);
+}
+function tasteProfile(){
+  const features=new Map();
+  for(const shelf of Object.values(state.shelves)){
+    if(!shelf.game||!["played","dropped"].includes(shelf.status))continue;
+    const stars=shelf.userRating||0;
+    const weight=shelf.status==="dropped"?-1:stars?stars-3:1;
+    if(!weight)continue;
+    const traits=tasteFeatures(shelf.game);
+    for(const [key,strength] of traits){
+      const entry=features.get(key)||{weight:0,name:shelf.game.name,best:0};
+      entry.weight+=weight*strength;
+      if(weight>entry.best){entry.name=shelf.game.name;entry.best=weight}
+      features.set(key,entry);
+    }
+  }
+  return features;
+}
+function tasteMatch(game,profile){
+  const traits=tasteFeatures(game);
+  let total=0,best=0,reason="";
+  for(const key of traits.keys()){
+    const entry=profile.get(key);if(!entry)continue;
+    total+=entry.weight;
+    if(entry.weight>best){best=entry.weight;reason=entry.name}
+  }
+  return {score:Math.max(-8,Math.min(12,total/Math.sqrt(Math.max(1,traits.size)))),reason};
+}
+function quality(game){
+  if(game.id<0)return 5;
+  const critic=(game.metacritic||0)/20;
+  const ratingConfidence=Math.min(1,Math.log10(1+(game.ratingsCount||0))/2);
+  return (critic?critic:3)+(game.rating?((game.rating-3)*ratingConfidence):0)+Math.min(2,Math.log10(1+(game.added||0))/2);
+}
+function onShelf(game){
+  return Object.values(state.shelves).some(shelf=>shelf.game&&coverKey(shelf.game)===coverKey(game));
+}
+function mergeGames(...lists){
+  const games=new Map();
+  for(const game of lists.flat())if(!games.has(coverKey(game)))games.set(coverKey(game),game);
+  return [...games.values()];
+}
+const VIBES={
+  foryou:{label:"For You",ordering:"-added",days:0},
+  trending:{label:"Trending",ordering:"-added",days:540,client:(a,b)=>(b.rating-a.rating)},
+  new:{label:"New",ordering:"-released",days:160,client:(a,b)=>((b.year||0)-(a.year||0))},
+  top:{label:"Top Rated",ordering:"-metacritic",days:540,client:(a,b)=>((b.metacritic||0)-(a.metacritic||0))},
+  surprise:{label:"Surprise",ordering:"-added",days:0,client:null}
+};
+function isoDaysAgo(d){return new Date(Date.now()-d*864e5).toISOString().slice(0,10)}
+function todayISO(){return new Date().toISOString().slice(0,10)}
+function catalogURL(params){
+  const endpoint=endpointURL();
+  if(!endpoint)return null;
+  const url=new URL(endpoint,location.href);
+  for(const [key,value] of Object.entries(params))if(value!==undefined&&value!==null&&value!=="")url.searchParams.set(key,value);
+  return url;
+}
+function platformIds(){
+  return state.filters.platforms.map(famId).filter(id=>id!=null).join(",");
+}
+function discoveryRequests(page,terms){
+  const f=state.filters,v=VIBES[state.vibe];
+  const personalized=state.vibe==="foryou"&&!state.q.trim();
+  const explore=personalized||terms.length>0;
+  const genres=f.genres.map(genreSlug).join(",");
+  const base={page,page_size:40,search:state.q.trim(),parent_platforms:platformIds(),genres,
+    ordering:v.ordering};
+  if(f.minYear>1980||f.maxYear<2026)base.dates=`${f.minYear}-01-01,${f.maxYear}-12-31`;
+  else if(!state.q.trim()&&!explore&&v.days)base.dates=`${isoDaysAgo(v.days)},${todayISO()}`;
+  if(f.minMc)base.metacritic=`${f.minMc},100`;
+  if(!explore)return [base];
+  if(!state.q.trim())base.ordering="-added";
+  const profileTags=personalized&&!terms.length?[...tasteProfile()].filter(([key,entry])=>key.startsWith("t:")&&entry.weight>0)
+    .sort((a,b)=>b[1].weight-a[1].weight).map(([key])=>genreSlug(key.slice(2))):[];
+  const tagHints=[...new Set(terms.length?terms.flatMap(term=>term.tags):profileTags)];
+  return tagHints.length?[...tagHints.slice(0,4).map(tags=>({...base,tags})),base]:[base];
+}
+async function fetchCatalog(params,signal){
+  try{
+    const url=catalogURL(params);
+    if(!url)return null;
+    const r=await fetch(url,{signal});
+    if(!r.ok)return null;
+    const d=await r.json();
+    if(!Array.isArray(d.results))return null;
+    return {games:d.results.map(fromRawg),hasNext:!!d.next};
+  }catch(e){return null}
+}
+let discoverLoad=null;
+async function discoverPage(page){
+  const load=discoverLoad;
+  state.loading=true;
+  if(page===1)renderResults();else updateSentinel();
+  const requests=discoveryRequests(page,parseMood(state.mood));
+  const results=(await Promise.all(requests.map(params=>fetchCatalog(params,load.signal)))).filter(Boolean);
+  if(discoverLoad!==load)return;
+  state.loading=false;
+  state.page=page;
+  state.hasMore=results.some(result=>result.hasNext);
+  if(results.length){
+    state.source="live";
+    state.lastFetch=mergeGames(state.lastFetch,...results.map(result=>result.games));
+  }else if(page===1){
+    state.source="sample";
+    state.lastFetch=SAMPLE.slice();
+  }
   renderResults();
+  if(state.view==="discover"&&state.hasMore&&page<3&&discoveryGames().length<8)loadMore();
 }
-async function loadMore(){
+function loadFirst(){
+  if(discoverLoad)discoverLoad.abort();
+  discoverLoad=new AbortController();
+  state.lastFetch=[];state.hasMore=false;
+  document.getElementById("vibeq").value=state.mood;
+  return discoverPage(1);
+}
+function loadMore(){
   if(state.loading||!state.hasMore||state.source!=="live")return;
-  state.loading=true;updateSentinel();
-  const res=await fetchPage(state.page+1);state.loading=false;
-  if(!res.error&&res.games){state.page++;state.lastFetch=state.lastFetch.concat(res.games);state.hasMore=res.hasNext}
-  else state.hasMore=false;
-  renderResults();
+  return discoverPage(state.page+1);
 }
 
 function passClientOnly(g){const f=state.filters;
@@ -397,21 +648,16 @@ function passAll(g){const f=state.filters;
   return true;}
 function filterAll(list){return list.filter(passAll)}
 function filterClientOnly(list){return list.filter(passClientOnly)}
-function sortList(a){const s=state.filters.sort;
-  if(s==="random"){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
-  return a.sort((x,y)=>s==="-rating"?(y.rating-x.rating):s==="-released"?((y.year||0)-(x.year||0)):s==="released"?((x.year||9999)-(y.year||9999)):x.name.localeCompare(y.name));
-}
-
-function coverHTML(g){const grad=gradFor(g.name);const img=g.image?`<img src="${esc(g.image)}" loading="lazy" alt="" onerror="this.remove()">`:"";
-  return `<div class="cover" style="background:${grad}"><div class="ph">${esc(initials(g.name))}</div>${img}<div class="ratingchip">★ ${(g.rating||0).toFixed(1)}</div></div>`}
+function coverHTML(g){const grad=gradFor(g.name);const img=gameImage(g,true);
+  return `<div class="cover" style="background:${grad}"><div class="ph">${esc(initials(g.name))}</div>${img}<div class="ratingchip">${g.rating?`★ ${g.rating.toFixed(1)}`:"Unrated"}</div></div>`}
 function modePills(g){return (isLocal(g)?'<span class="modepill local">Local</span>':"")+(isCoop(g)?'<span class="modepill coop">Co-op</span>':"")+(isMulti(g)?'<span class="modepill multi">MP</span>':"")||'<span class="modepill">Solo</span>'}
-function gameCard(g){const sh=state.shelves[g.id];
+function gameCard(g,reason=""){const sh=state.shelves[g.id];
   const spine=sh?`<div class="spine" style="background:${SHELVES[sh.status].color}"></div>`:"";
   const tag=sh?`<div class="shelftag" style="background:${SHELVES[sh.status].color};color:#161a10">${SHELVES[sh.status].short}</div>`:"";
   return `<div class="card" onclick="openDetail(${g.id})">${spine}<div style="position:relative">${coverHTML(g)}${tag}</div>
     <div class="cardbody"><div class="cardtitle">${esc(g.name)}</div>
       <div class="stat"><span>${g.year||"—"}</span>${g.metacritic?`<span>MC ${g.metacritic}</span>`:""}${g.esrb?`<span class="esrb">${g.esrb}</span>`:""}</div>
-      <div class="modes">${modePills(g)}</div></div></div>`}
+      <div class="modes">${modePills(g)}</div>${reason?`<div class="match-reason">${esc(reason)}</div>`:""}</div></div>`}
 
 function loadingRow(){return `<div class="empty" style="grid-column:1/-1"><div class="big">Loading…</div>Pulling games from the catalog.</div>`}
 function sentinelHTML(){
@@ -419,23 +665,63 @@ function sentinelHTML(){
   return `<div id="sentinel" style="grid-column:1/-1;display:flex;justify-content:center;padding:14px 0 4px"><button class="clearbtn" style="max-width:240px;margin:0" onclick="loadMore()">${state.loading?"Loading…":"Load more"}</button></div>`;
 }
 function updateSentinel(){const s=document.getElementById("sentinel");if(s&&state.hasMore)s.innerHTML=`<button class="clearbtn" style="max-width:240px;margin:0">Loading…</button>`}
+function discoveryGames(){
+  const terms=parseMood(state.mood);
+  const personal=state.vibe==="foryou"&&!state.q.trim();
+  const recommendations=state.vibe==="surprise"&&!state.q.trim()||personal;
+  const guided=personal||terms.length>0;
+  const candidates=guided||recommendations?mergeGames(state.lastFetch,SAMPLE):state.lastFetch;
+  const query=normalize(state.q);
+  return candidates.filter(game=>
+    (state.source==="live"&&state.lastFetch.includes(game)?passClientOnly(game):passAll(game))&&
+    (!query||(state.source==="live"&&state.lastFetch.includes(game))||normalize(game.name).includes(query))&&
+    (!recommendations||!onShelf(game))&&moodMatches(game,terms)
+  );
+}
 function renderResults(){
   const meta=document.getElementById("resultmeta"),grid=document.getElementById("results");
-  if(state.source==="live"){
-    let out=filterClientOnly(state.lastFetch);
-    if(state.filters.sort==="random")sortList(out);
-    meta.innerHTML=`<span class="live">● live · full catalog</span><span>· ${out.length.toLocaleString()} loaded · ${state.count.toLocaleString()} matches</span>`;
-    if(!state.lastFetch.length&&state.loading){grid.innerHTML=loadingRow();return}
-    grid.innerHTML=(out.length?out.map(gameCard).join(""):`<div class="empty" style="grid-column:1/-1"><div class="big">No matches</div>Loosen a filter or clear search.</div>`)+sentinelHTML();
-    enrichList(out);
-  }else{
-    let out=filterAll(state.lastFetch);
-    if(state.q)out=out.filter(g=>g.name.toLowerCase().includes(state.q.toLowerCase()));
-    sortList(out);
-    meta.innerHTML=`<span class="demo">● starter set</span><span>· ${out.length} game${out.length!==1?"s":""} · <a onclick="openSettings()">load full catalog</a></span>`;
-    grid.innerHTML=out.length?out.map(gameCard).join(""):`<div class="empty" style="grid-column:1/-1"><div class="big">No matches</div>Loosen a filter or clear search.</div>`;
-    enrichList(out);
-  }
+  const personal=state.vibe==="foryou"&&!state.q.trim();
+  const surprise=state.vibe==="surprise"&&!state.q.trim();
+  const terms=parseMood(state.mood);
+  const active=VIBES[state.vibe];
+  if(state.loading&&!state.lastFetch.length){meta.textContent="";grid.innerHTML=loadingRow();return}
+  let games=discoveryGames();
+  const profile=personal||surprise||terms.length?tasteProfile():new Map();
+  if(surprise)games.sort((a,b)=>surpriseScore(b,profile)-surpriseScore(a,profile));
+  else if(personal||terms.length)games.sort((a,b)=>recommendationScore(b,profile)-recommendationScore(a,profile));
+  else if(state.source==="sample"&&active.client&&!state.q.trim())games.sort(active.client);
+  if(surprise)games=games.slice(0,12);
+  const hint=personal&&!Array.from(profile.values()).some(entry=>entry.weight>0)?" · Add games to Played to tune picks":"";
+  meta.textContent=`${state.source==="live"?"Live catalog":"Starter catalog"} · ${terms.length?"Vibe matches":active.label} · ${games.length} shown${hint}`;
+  if(state.source==="live")meta.insertAdjacentHTML("beforeend",' <span>· Data by <a href="https://rawg.io/" target="_blank" rel="noopener noreferrer">RAWG</a></span>');
+  const cards=games.map(game=>{
+    const match=personal||surprise?tasteMatch(game,profile):null;
+    const reason=match?.score>0&&match.reason?`Like ${match.reason}`:terms.length?terms.map(term=>term.label).join(" · "):"";
+    return gameCard(game,reason);
+  }).join("");
+  const empty=`<div class="empty" style="grid-column:1/-1"><div class="big">No matches here</div>${state.hasMore?"Load more to search deeper in the catalog.":"Try a shorter vibe or loosen a filter."}</div>`;
+  grid.innerHTML=(cards||empty)+(state.hasMore?sentinelHTML():"");
+  enrichList(games);
+}
+function recommendationScore(game,profile){return quality(game)+tasteMatch(game,profile).score}
+function surpriseScore(game,profile){
+  const random=((Math.imul(game.id,2654435761)^state.surpriseOffset)>>>0)%101/35;
+  return recommendationScore(game,profile)+random;
+}
+function renderVibes(){
+  document.getElementById("viberow").innerHTML=Object.entries(VIBES).map(([key,vibe])=>
+    `<button type="button" class="chip ${state.vibe===key?"on":""}" aria-pressed="${state.vibe===key}" onclick="setVibe('${key}')">${vibe.label}</button>`).join("");
+  document.getElementById("vibeprompts").innerHTML=MOOD_PROMPTS.map(prompt=>
+    `<button type="button" class="chip ${normalize(state.mood)===normalize(prompt)?"on":""}" aria-pressed="${normalize(state.mood)===normalize(prompt)}" onclick="setMood('${prompt}')">${prompt}</button>`).join("");
+}
+function setMood(mood){
+  state.mood=normalize(state.mood)===normalize(mood)?"":mood;
+  renderVibes();restartDiscover();
+}
+function setVibe(vibe){
+  state.vibe=vibe;
+  if(vibe==="surprise")state.surpriseOffset=Math.floor(Math.random()*0x100000000);
+  renderVibes();restartDiscover();
 }
 
 function renderLibrary(){
@@ -454,86 +740,132 @@ function renderLibrary(){
   enrichList(games);
 }
 
-/* spin: distinct date-night (2P co-op) vs family (3+ local party) */
 const SPIN={
-  wife:{intro:"Pick something for the two of you — local co-op built for the couch, never something already on your shelves.",
-        pool:g=>!state.shelves[g.id]&&isLocal(g)&&isCoop(g)&&!isMulti(g), kid:false},
-  family:{intro:"Pick something for the whole room — local multiplayer & party games for three or more, never something already on your shelves.",
-        pool:g=>!state.shelves[g.id]&&isLocal(g)&&(isMulti(g)||g.genres.includes("Party")), kid:true}
+  wife:{intro:"Find a couch co-op game for two. Spin uses your Played history and the vibe you enter here.",
+    tags:["local-co-op","split-screen"]},
+  family:{intro:"Find a local game for three or more. Spin uses your Played history and the vibe you enter here.",
+    tags:["local-multiplayer","party-game"]}
 };
-function setSpinMode(m){state.spinMode=m;
-  document.getElementById("spin-wife").classList.toggle("on",m==="wife");
-  document.getElementById("spin-family").classList.toggle("on",m==="family");
-  document.getElementById("kidrow").style.display=SPIN[m].kid?"flex":"none";
-  document.getElementById("spinintro").textContent=SPIN[m].intro;
-  state.familyPick=null;document.getElementById("familyCard").innerHTML="";
+let spinLoad=null;
+function resetSpin(){
+  if(spinLoad)spinLoad.abort();
+  spinLoad=null;
+  state.familyPick=null;
+  document.getElementById("familyCard").innerHTML="";
+  document.getElementById("rollbtn").disabled=false;
 }
-function toggleKid(){state.familyKid=!state.familyKid;document.getElementById("kidsw").classList.toggle("on",state.familyKid)}
-function spinPool(){const src=state.lastFetch.length?state.lastFetch:SAMPLE;
-  let pool=src.filter(SPIN[state.spinMode].pool);
-  if(state.spinMode==="family"&&state.familyKid)pool=pool.filter(g=>!["M","AO"].includes(g.esrb));
-  return pool;}
-function rollSpin(){
-  const pool=spinPool();
-  if(!pool.length){state.familyPick=null;document.getElementById("familyCard").innerHTML=
-    `<div class="famcard"><div class="faminfo"><div class="famtitle">Nothing left to spin</div><div class="dmeta">Everything that fits is already on a shelf${state.spinMode==="family"&&state.familyKid?", or filtered out by kid-friendly":""}. Add more games in Discover, or connect the full catalog in ⚙.</div></div></div>`;return}
-  let pick;do{pick=pool[Math.random()*pool.length|0]}while(pool.length>1&&pick===state.familyPick);
-  state.familyPick=pick;renderSpinCard();enrichImage(pick);
+function setSpinMode(mode){
+  state.spinMode=mode;
+  document.getElementById("spin-wife").classList.toggle("on",mode==="wife");
+  document.getElementById("spin-family").classList.toggle("on",mode==="family");
+  document.getElementById("kidrow").style.display=mode==="family"?"flex":"none";
+  document.getElementById("spinintro").textContent=SPIN[mode].intro;
+  resetSpin();
+}
+function toggleKid(){
+  state.familyKid=!state.familyKid;
+  const button=document.getElementById("kidsw");
+  button.classList.toggle("on",state.familyKid);
+  button.setAttribute("aria-pressed",state.familyKid);
+  resetSpin();
+}
+function knownPlayers(game){
+  const players=String(game.players||"").match(/\d+/g);
+  if(players?.length)return Math.max(...players.map(Number));
+  const tagged=game.tags.map(tag=>normalize(tag).match(/^(\d+) player(?:s| co op| local multiplayer)?$/)).filter(Boolean);
+  return tagged.length?Math.max(...tagged.map(match=>Number(match[1]))):null;
+}
+function spinEligible(game,mode,terms){
+  if(onShelf(game)||!isLocal(game)||!moodMatches(game,terms))return false;
+  if(state.filters.platforms.length&&!state.filters.platforms.some(platform=>famMatch(game,platform)))return false;
+  const max=knownPlayers(game);
+  if(mode==="wife")return localCoop(game)&&(max===null||max>=2);
+  if(state.familyKid&&!["E","E10"].includes(game.esrb))return false;
+  if(max!==null)return max>=3;
+  return game.tags.some(tag=>["local multiplayer","couch multiplayer"].includes(normalize(tag)))&&
+    ["party","party-game","minigames"].some(tag=>hasFeature(game,tag));
 }
 function renderSpinCard(){
   const g=state.familyPick;if(!g)return;
-  const cov=g.image?`<img src="${esc(g.image)}" alt="" onerror="this.remove()">`:"";
+  const cov=gameImage(g);
+  const match=tasteMatch(g,tasteProfile());
+  const reason=match.score>0&&match.reason?`Like ${match.reason}`:parseMood(state.spinMood).map(term=>term.label).join(" · ");
   document.getElementById("familyCard").innerHTML=`
     <div class="famcard">
       <div class="famcover" style="background:${gradFor(g.name)}"><div class="ph">${esc(initials(g.name))}</div>${cov}</div>
       <div class="faminfo"><div class="famtitle">${esc(g.name)}</div>
-        <div class="dmeta">★ ${(g.rating||0).toFixed(1)}${g.metacritic?`  ·  MC ${g.metacritic}`:""}  ·  ${g.year||"—"}${g.esrb?`  ·  <span class="esrb">${g.esrb}</span>`:""}${g.players?`  ·  ${g.players} players`:""}<br>${esc(g.genres.join(" · ")||"—")}<br>${esc(g.platforms.slice(0,4).join(" · ")||"")}</div>
+        <div class="dmeta">${g.rating?`★ ${g.rating.toFixed(1)}`:"Unrated"}${g.metacritic?`  ·  MC ${g.metacritic}`:""}  ·  ${g.year||"—"}${g.esrb?`  ·  <span class="esrb">${g.esrb}</span>`:""}${g.players?`  ·  ${g.players} players`:""}<br>${esc(g.genres.join(" · ")||"—")}<br>${esc(g.platforms.slice(0,4).join(" · ")||"")}</div>
         <div class="modes">${modePills(g)}</div>
+        ${reason?`<div class="match-reason">${esc(reason)}</div>`:""}
         <div class="fambtns"><button class="again" onclick="rollSpin()">Roll again</button><button class="add" onclick="openDetail(${g.id})">Add to a shelf</button></div>
       </div></div>`;
 }
 
-function openDetail(id){let game=state.lastFetch.find(g=>g.id===id)||(state.shelves[id]&&state.shelves[id].game)||(state.familyPick&&state.familyPick.id===id?state.familyPick:null)||SAMPLE.find(g=>g.id===id);
+function openDetail(id){let game=(state.view==="spin"&&state.familyPick?.id===id?state.familyPick:null)||(state.view==="library"?state.shelves[id]?.game:null)||discoveryGames().find(g=>g.id===id)||state.shelves[id]?.game||SAMPLE.find(g=>g.id===id);
   if(!game)return;state.detailGame=game;renderDetail();showSheet("detailsheet");enrichImage(game)}
 function renderDetail(){
   const g=state.detailGame,sh=state.shelves[g.id];
   const modes=[isLocal(g)?"Local":null,isCoop(g)?"Co-op":null,isMulti(g)?"Multiplayer":null].filter(Boolean).join(" · ")||"Single-player";
   const seg=Object.entries(SHELVES).map(([k,v])=>{const on=sh&&sh.status===k;return `<button class="${on?"on":""}" style="${on?`background:${v.color}`:""}" onclick="setShelf(${g.id},'${k}')">${v.short}</button>`}).join("");
   const ur=sh&&sh.userRating||0;const stars=[1,2,3,4,5].map(n=>`<span class="${n<=ur?"on":""}" onclick="setUserRating(${g.id},${n})">★</span>`).join("");
-  const cov=g.image?`<img src="${esc(g.image)}" alt="" onerror="this.remove()">`:"";
+  const cov=gameImage(g);
   document.getElementById("detailbody").innerHTML=`
     <div class="dhead"><div class="dcover" style="background:${gradFor(g.name)}"><div class="ph">${esc(initials(g.name))}</div>${cov}</div>
       <div style="flex:1;min-width:0"><div class="dtitle">${esc(g.name)}</div>
-        <div class="dmeta">★ ${(g.rating||0).toFixed(1)}${g.metacritic?`  ·  Metacritic ${g.metacritic}`:""}${g.players?`  ·  ${g.players} players`:""}<br>${g.year||"—"}${g.esrb?`  ·  <span class="esrb">${g.esrb}</span>`:""}<br>${esc(g.genres.join(" · ")||"—")}<br>${modes}<br>${esc(g.platforms.join(" · ")||"")}</div></div></div>
+        <div class="dmeta">${g.rating?`★ ${g.rating.toFixed(1)}`:"Unrated"}${g.metacritic?`  ·  Metacritic ${g.metacritic}`:""}${g.players?`  ·  ${g.players} players`:""}<br>${g.year||"—"}${g.esrb?`  ·  <span class="esrb">${g.esrb}</span>`:""}<br>${esc(g.genres.join(" · ")||"—")}<br>${modes}<br>${esc(g.platforms.join(" · ")||"")}</div></div></div>
+    <button type="button" class="clearbtn" onclick="toggleHiddenCover()">${state.hiddenCovers.includes(coverKey(g))?"Undo manual cover hide":"Always hide this cover"}</button>
     <div class="fgroup"><div class="flabel">On your shelf</div><div class="seg">${seg}</div></div>
+    <div class="fgroup" id="descwrap" style="display:none"><div class="flabel">About</div><div class="dmeta" style="line-height:1.65" id="descbody"></div></div>
     ${sh?`<div class="fgroup"><div class="flabel">Your rating</div><div class="stars">${stars}</div></div>
     <div class="fgroup"><div class="flabel">Notes</div><textarea placeholder="Thoughts, where you're up to, who you're playing with…" onchange="setNotes(${g.id},this.value)">${esc(sh.notes||"")}</textarea></div>
     <button class="removebtn" onclick="removeShelf(${g.id})">Remove from library</button>`:
     `<div class="help" style="margin-top:18px">Pick a shelf above to start tracking — then add your own rating and notes.</div>`}`;
+  loadDescription(g);
+}
+async function fetchDescription(id){
+  if(id<0||state.source!=="live")return null;
+  try{
+    const u=new URL(endpointURL(),location.href);u.searchParams.set("game",id);
+    const r=await fetch(u.toString());if(!r.ok)return null;const d=await r.json();
+    let t=d.description_raw||d.description||"";t=String(t).replace(/<[^>]+>/g,"").replace(/\s+\n/g,"\n").trim();
+    return t?(t.length>1100?t.slice(0,1100).trim()+"…":t):null;
+  }catch(e){return null}
+}
+async function loadDescription(g){
+  const wrap=document.getElementById("descwrap"),body=document.getElementById("descbody");if(!wrap||!body)return;
+  if(g._desc){body.textContent=g._desc;wrap.style.display="";return}
+  if(g._desc===null)return;
+  const t=await fetchDescription(g.id);g._desc=t||null;
+  if(t&&state.detailGame&&state.detailGame.id===g.id){body.textContent=t;wrap.style.display=""}
 }
 
 async function setShelf(id,status){const g=state.detailGame||state.lastFetch.find(x=>x.id===id)||SAMPLE.find(x=>x.id===id);
   const ex=state.shelves[id]||{};state.shelves[id]={status,userRating:ex.userRating||0,notes:ex.notes||"",addedAt:ex.addedAt||Date.now(),game:g};
-  await persist();renderDetail();renderLibrary();renderResults()}
-async function setUserRating(id,n){if(!state.shelves[id])return;if(state.shelves[id].userRating===n)n=0;state.shelves[id].userRating=n;await persist();renderDetail()}
+  await persist();renderDetail();renderLibrary();refreshTaste()}
+async function setUserRating(id,n){if(!state.shelves[id])return;if(state.shelves[id].userRating===n)n=0;state.shelves[id].userRating=n;await persist();renderDetail();refreshTaste()}
 async function setNotes(id,v){if(!state.shelves[id])return;state.shelves[id].notes=v;await persist()}
-async function removeShelf(id){delete state.shelves[id];await persist();closeSheets();renderLibrary();renderResults()}
+async function removeShelf(id){delete state.shelves[id];await persist();closeSheets();renderLibrary();refreshTaste()}
+function refreshTaste(){state.vibe==="foryou"?restartDiscover():renderResults()}
 async function persist(){await store.set("weblib:shelves",JSON.stringify(state.shelves))}
 
 function openFilters(){renderFilterBody();showSheet("filtersheet")}
 function renderFilterBody(){
-  const f=state.filters;const src=state.lastFetch.length?state.lastFetch:SAMPLE;
-  const genres=allGenres(src);const esrbOpts=["E","E10","T","M"];
-  const sortOpts=[["-rating","Top rated"],["-released","Newest"],["released","Oldest"],["name","A–Z"],["random","Random"]];
+  const f=state.filters;const genres=allGenres([...SAMPLE,...state.lastFetch,...Object.values(state.shelves).map(shelf=>shelf.game).filter(Boolean)]);const esrbOpts=["E","E10","T","M"];
   document.getElementById("filterbody").innerHTML=`
+    <div class="fgroup"><label class="flabel" for="cover-mode">Cover nudity filter</label>
+      <select id="cover-mode" onchange="setCoverMode(this.value)">
+        ${[["flagged","Hide flagged covers"],["all","Hide all artwork"],["off","Show artwork"]].map(([key,label])=>`<option value="${key}" ${state.coverMode===key?"selected":""}>${label}</option>`).join("")}
+      </select>
+      <div class="help">Uses catalog content tags, which can miss nudity. Hide all artwork also blocks unclassified covers. You can hide any individual cover from its game details.</div>
+    </div>
     <div class="fgroup"><div class="flabel">Minimum rating <span class="val">${f.minRating?f.minRating.toFixed(1)+"★":"any"}</span></div>
-      <input type="range" min="0" max="5" step="0.5" value="${f.minRating}" oninput="setF('minRating',+this.value)"></div>
+      <input type="range" min="0" max="5" step="0.5" value="${f.minRating}" onchange="setF('minRating',+this.value)"></div>
     <div class="fgroup"><div class="flabel">Minimum Metacritic <span class="val">${f.minMc||"any"}</span></div>
-      <input type="range" min="0" max="100" step="5" value="${f.minMc}" oninput="setF('minMc',+this.value)"></div>
+      <input type="range" min="0" max="100" step="5" value="${f.minMc}" onchange="setF('minMc',+this.value)"></div>
     <div class="fgroup"><div class="flabel">Released from <span class="val">${f.minYear}</span></div>
-      <input type="range" min="1980" max="2026" step="1" value="${f.minYear}" oninput="setF('minYear',+this.value)"></div>
+      <input type="range" min="1980" max="2026" step="1" value="${f.minYear}" onchange="setF('minYear',+this.value)"></div>
     <div class="fgroup"><div class="flabel">Released to <span class="val">${f.maxYear}</span></div>
-      <input type="range" min="1980" max="2026" step="1" value="${f.maxYear}" oninput="setF('maxYear',+this.value)"></div>
+      <input type="range" min="1980" max="2026" step="1" value="${f.maxYear}" onchange="setF('maxYear',+this.value)"></div>
     <div class="fgroup"><div class="flabel">Play modes</div>
       <div class="toggle"><div class="t">Single-player</div><div class="sw ${f.single?"on":""}" onclick="toggleF('single')"></div></div>
       <div class="toggle"><div class="t">Co-op</div><div class="sw ${f.coop?"on":""}" onclick="toggleF('coop')"></div></div>
@@ -541,26 +873,25 @@ function renderFilterBody(){
       <div class="toggle"><div><div class="t">Local / couch</div><div class="sub">split-screen or same-room</div></div><div class="sw ${f.local?"on":""}" onclick="toggleF('local')"></div></div>
     </div>
     <div class="fgroup"><div class="flabel">Age rating</div><div class="chips">${esrbOpts.map(e=>`<div class="chip ${f.esrb.includes(e)?"on":""}" onclick="toggleArr('esrb','${e}')">${e}</div>`).join("")}</div></div>
-    <div class="fgroup"><div class="flabel">Genre</div><div class="chips">${genres.map(x=>`<div class="chip ${f.genres.includes(x)?"on":""}" onclick="toggleArr('genres','${esc(x)}')">${esc(x)}</div>`).join("")}</div></div>
+    <div class="fgroup"><div class="flabel">Genre</div><div class="chips">${genres.map(x=>`<div class="chip ${f.genres.includes(x)?"on":""}" data-genre="${esc(x)}" onclick="toggleArr('genres',this.dataset.genre)">${esc(x)}</div>`).join("")}</div></div>
     <div class="fgroup"><div class="flabel">Console / platform</div><div class="chips">${PARENTS.map(p=>`<div class="chip ${f.platforms.includes(p.name)?"on":""}" onclick="toggleArr('platforms','${p.name}')">${p.name}</div>`).join("")}</div></div>
-    <div class="fgroup"><div class="flabel">Sort by</div><div class="chips">${sortOpts.map(([k,l])=>`<div class="chip ${f.sort===k?"on":""}" onclick="setSort('${k}')">${l}</div>`).join("")}</div></div>
-    <button class="clearbtn" onclick="clearFilters()">Reset all filters</button>`;
+    <button class="clearbtn" onclick="clearFilters()">Reset catalog filters</button>`;
 }
-function rerender(){state.view==="discover"?renderResults():state.view==="library"?renderLibrary():null}
 function afterFilter(){reflectFilterActive();renderFilterBody();
-  if(state.view==="library")renderLibrary();
-  else state.source==="live"?loadFirst():renderResults();}
+  resetSpin();
+  if(state.view==="library"){state.discoverFiltersDirty=true;renderLibrary()}
+  else restartDiscover();}
 function setF(k,v){state.filters[k]=v;afterFilter()}
 function toggleF(k){state.filters[k]=!state.filters[k];afterFilter()}
 function toggleArr(k,v){const a=state.filters[k];const i=a.indexOf(v);i>=0?a.splice(i,1):a.push(v);afterFilter()}
-function setSort(k){state.filters.sort=k;afterFilter()}
-function clearFilters(){const s=state.filters.sort;state.filters=DEF_FILTERS();state.filters.sort=s;afterFilter()}
+
+function clearFilters(){state.filters=DEF_FILTERS();afterFilter()}
 function reflectFilterActive(){const f=state.filters;const on=f.minRating||f.minMc||f.minYear>1980||f.maxYear<2026||f.single||f.coop||f.multi||f.local||f.esrb.length||f.genres.length||f.platforms.length;
   ["filterbtn-discover","filterbtn-lib"].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.toggle("active",!!on)})}
 
 function openSettings(){document.getElementById("dsinput").value=state.dataSourceUrl;
   document.getElementById("connstatus").innerHTML=state.source==="live"?'<span style="color:var(--sage)">● Live — full catalog connected</span>':'<span style="color:var(--honey)">● Starter set (offline / not yet deployed)</span>';
-  document.getElementById("dsstatus").textContent="";showSheet("settingssheet")}
+  document.getElementById("dsstatus").textContent="";renderAppearance();showSheet("settingssheet")}
 async function saveSettings(){state.dataSourceUrl=document.getElementById("dsinput").value.trim();await store.set("weblib:datasource",state.dataSourceUrl);
   const st=document.getElementById("dsstatus");st.textContent="Reloading…";await loadFirst();openSettings();
   st.textContent=state.source==="live"?"✓ Connected — full catalog loaded":"Using starter set — couldn't reach a live source"}
@@ -568,29 +899,162 @@ async function saveSettings(){state.dataSourceUrl=document.getElementById("dsinp
 function setView(v){state.view=v;
   ["discover","spin","library"].forEach(x=>{document.getElementById("view-"+x).style.display=v===x?"":"none";
     document.getElementById("tab-"+x).classList.toggle("on",v===x);document.getElementById("nav-"+x).classList.toggle("on",v===x)});
-  if(v==="library")renderLibrary();if(v==="spin"&&!state.familyPick)setSpinMode(state.spinMode);window.scrollTo(0,0)}
+  if(v==="library")renderLibrary();if(v==="discover"&&state.discoverFiltersDirty){state.discoverFiltersDirty=false;restartDiscover()}window.scrollTo(0,0)}
 function setLibFilter(k){state.libFilter=k;renderLibrary()}
 function showSheet(id){document.getElementById("scrim").classList.add("show");document.getElementById(id).classList.add("show")}
 function closeSheets(){document.getElementById("scrim").classList.remove("show");document.querySelectorAll(".sheet").forEach(s=>s.classList.remove("show"))}
 
 let loadTimer=null;
-function debouncedLoad(){clearTimeout(loadTimer);loadTimer=setTimeout(loadFirst,400)}
+function restartDiscover(){clearTimeout(loadTimer);return loadFirst()}
+function debouncedLoad(){
+  clearTimeout(loadTimer);
+  if(discoverLoad)discoverLoad.abort();
+  discoverLoad=null;
+  state.loading=true;
+  loadTimer=setTimeout(loadFirst,280);
+}
 
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function initials(n){return n.replace(/[^a-zA-Z0-9 ]/g,"").split(" ").filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?"}
 function gradFor(n){let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%1000;const a=70+(h%80);const b=40+((h>>2)%40);return `linear-gradient(145deg,hsl(${a} 30% 19%),hsl(${b} 34% 12%))`}
 
+/* ============ THEME ENGINE ============ */
+const PRESETS=[
+  {name:"Jungle",bg:"#14170e",accent:"#a7c080",highlight:"#d9a85c",text:"#ece7d6"},
+  {name:"Midnight",bg:"#0e1320",accent:"#6fb1d6",highlight:"#e0b15c",text:"#e6ecf2"},
+  {name:"Dusk",bg:"#1a1018",accent:"#c98ba0",highlight:"#e0a86a",text:"#efe4ea"},
+  {name:"Slate",bg:"#16181b",accent:"#c9cdd2",highlight:"#e0a85c",text:"#eceef0"},
+  {name:"Ember",bg:"#1a1410",accent:"#e0894c",highlight:"#e8c25a",text:"#efe7da"},
+  {name:"Abyss",bg:"#0d1414",accent:"#5fc9b6",highlight:"#d9a85c",text:"#e2ebe8"}
+];
+const MOTIFS={
+  web:`<path d="M200,0 L60,4 M200,0 L18,30 M200,0 L8,66 M200,0 L30,104 M200,0 L90,116"/><path d="M155,1 L142,10 L139,21 L146,33 L165,37"/><path d="M113,2 L87,19 L81,41 L95,64 L132,72"/><path d="M74,4 L36,27 L27,59 L47,94 L101,104"/><circle class="anchor" cx="200" cy="0" r="2.5"/>`,
+  dense:`<path d="M200,0 L60,4 M200,0 L30,18 M200,0 L12,44 M200,0 L8,74 M200,0 L24,104 M200,0 L66,118"/><path d="M160,1 L150,8 L146,18 L150,30 L168,33"/><path d="M128,2 L106,14 L98,32 L106,54 L142,60"/><path d="M96,3 L64,22 L54,50 L66,82 L116,90"/><path d="M66,4 L30,30 L20,66 L38,102 L96,112"/><circle class="anchor" cx="200" cy="0" r="2.5"/>`,
+  spider:`<path d="M200,0 L120,40"/><g stroke="rgba(201,203,184,.34)" stroke-width="1.2" fill="none"><path d="M120,52 C104,44 96,52 92,40 M120,52 C104,54 94,64 86,58 M120,52 C108,66 110,78 100,80 M120,56 C136,48 144,56 150,44 M120,56 C136,58 146,68 154,62 M120,56 C132,70 130,82 140,84"/></g><ellipse cx="120" cy="54" rx="6" ry="8" fill="rgba(201,203,184,.5)"/><circle cx="120" cy="45" r="3.4" fill="rgba(201,203,184,.5)"/>`,
+  webspider:`<path d="M200,0 L60,4 M200,0 L18,30 M200,0 L8,66 M200,0 L30,104 M200,0 L90,116"/><path d="M113,2 L87,19 L81,41 L95,64 L132,72"/><path d="M74,4 L36,27 L27,59 L47,94 L101,104"/><circle class="anchor" cx="200" cy="0" r="2.5"/><path d="M70,52 L70,40"/><g stroke="rgba(201,203,184,.4)" stroke-width="1.1" fill="none"><path d="M70,60 C58,54 52,60 48,50 M70,60 C58,68 50,76 44,70 M70,64 C82,58 88,64 92,54 M70,64 C82,72 88,80 94,74"/></g><ellipse cx="70" cy="61" rx="5" ry="7" fill="rgba(201,203,184,.55)"/><circle cx="70" cy="53" r="3" fill="rgba(201,203,184,.55)"/>`,
+  none:``
+};
+const theme={bg:"#14170e",accent:"#a7c080",highlight:"#d9a85c",text:"#ece7d6",motif:"web"};
+function hx(h){h=h.replace("#","");if(h.length===3)h=h.split("").map(c=>c+c).join("");return[parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
+function toHex(r,g,b){return"#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
+function mix(a,b,t){const A=hx(a),B=hx(b);return toHex(A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t)}
+function lum(h){const c=hx(h).map(v=>v/255);return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]}
+function rgbaStr(h,a){const c=hx(h);return`rgba(${c[0]},${c[1]},${c[2]},${a})`}
+function applyTheme(){
+  const R=document.documentElement.style;
+  R.setProperty("--bg",theme.bg);
+  R.setProperty("--panel",mix(theme.bg,"#ffffff",.06));
+  R.setProperty("--elev",mix(theme.bg,"#ffffff",.11));
+  R.setProperty("--headtop",mix(theme.bg,"#ffffff",.03));
+  R.setProperty("--nav",rgbaStr(theme.bg,.92));
+  R.setProperty("--text",theme.text);
+  R.setProperty("--muted",mix(theme.text,theme.bg,.42));
+  R.setProperty("--faint",mix(theme.text,theme.bg,.62));
+  R.setProperty("--sage",theme.accent);
+  R.setProperty("--moss",mix(theme.accent,"#000000",.18));
+  R.setProperty("--honey",theme.highlight);
+  R.setProperty("--played",theme.highlight);
+  R.setProperty("--accent-fg",lum(theme.accent)>.45?"#14170e":"#ffffff");
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute("content",theme.bg);
+}
+function renderMotif(){const el=document.querySelector(".web");if(el)el.innerHTML=MOTIFS[theme.motif]||MOTIFS.web}
+async function persistTheme(){await store.set("weblib:theme",JSON.stringify(theme))}
+async function customPresets(){const r=await store.get("weblib:themepresets");try{return r?JSON.parse(r):[]}catch(e){return[]}}
+async function renderAppearance(){
+  document.getElementById("motifchips").innerHTML=Object.keys(MOTIFS).map(k=>{
+    const labels={web:"Web",dense:"Dense web",spider:"Spider",webspider:"Web + spider",none:"None"};
+    return `<div class="chip ${theme.motif===k?"on":""}" onclick="setMotif('${k}')">${labels[k]}</div>`}).join("");
+  const customs=await customPresets();
+  const all=PRESETS.concat(customs);state._presets=all;
+  document.getElementById("presetchips").innerHTML=all.map((p,i)=>{
+    const on=theme.bg===p.bg&&theme.accent===p.accent&&theme.highlight===p.highlight;
+    return `<div class="chip ${on?"on":""}" onclick="applyPresetIdx(${i})">${esc(p.name)}</div>`}).join("");
+  document.getElementById("c-bg").value=theme.bg;
+  document.getElementById("c-accent").value=theme.accent;
+  document.getElementById("c-highlight").value=theme.highlight;
+}
+function setMotif(k){theme.motif=k;renderMotif();persistTheme();renderAppearance()}
+function applyPreset(p){theme.bg=p.bg;theme.accent=p.accent;theme.highlight=p.highlight;theme.text=p.text||theme.text;applyTheme();persistTheme();renderAppearance()}
+function applyPresetIdx(i){const p=(state._presets||[])[i];if(p)applyPreset(p)}
+function setCustomColor(key,val){theme[key]=val;applyTheme();persistTheme();renderAppearance()}
+async function saveCustomPreset(){
+  const name=prompt("Name this preset:");if(!name)return;
+  const customs=await customPresets();
+  customs.push({name:name.slice(0,24),bg:theme.bg,accent:theme.accent,highlight:theme.highlight,text:theme.text});
+  await store.set("weblib:themepresets",JSON.stringify(customs));renderAppearance();
+}
+async function loadTheme(){
+  const r=await store.get("weblib:theme");
+  if(r){try{Object.assign(theme,JSON.parse(r))}catch(e){}}
+  applyTheme();renderMotif();
+}
+
+async function rollSpin(){
+  if(spinLoad)return;
+  const mode=state.spinMode;
+  const terms=parseMood(state.spinMood);
+  const card=document.getElementById("familyCard"),button=document.getElementById("rollbtn");
+  const load=new AbortController();
+  spinLoad=load;
+  button.disabled=true;
+  card.innerHTML='<div class="famcard"><div class="faminfo"><div class="famtitle">Finding a match…</div></div></div>';
+  const history=state.spinHistory[mode];
+  const hints=terms.flatMap(term=>term.tags).slice(0,2);
+  const requests=SPIN[mode].tags.flatMap(tags=>[
+    {tags,page:1}, {tags,page:2}, ...hints.map(hint=>({tags:`${tags},${hint}`,page:1}))
+  ]);
+  const live=state.source==="live"?await Promise.all(requests.map(params=>fetchCatalog({
+    ...params,ordering:"-added",page_size:40,parent_platforms:platformIds()
+  },load.signal))):[];
+  if(spinLoad!==load)return;
+  const candidateLists=live.filter(Boolean).map(result=>result.games);
+  const pool=mergeGames(...candidateLists,state.lastFetch,SAMPLE).filter(game=>spinEligible(game,mode,terms));
+  let fresh=pool.filter(game=>!history.includes(coverKey(game)));
+  if(!fresh.length){
+    fresh=pool.filter(game=>coverKey(game)!==history.at(-1));
+    if(!fresh.length)fresh=pool;
+    history.length=0;
+  }
+  spinLoad=null;
+  button.disabled=false;
+  if(!fresh.length){
+    state.familyPick=null;
+    card.innerHTML=`<div class="famcard"><div class="faminfo"><div class="famtitle">No matching game</div><div class="dmeta">Try a different vibe or loosen the platform filter.</div></div></div>`;
+    return;
+  }
+  const profile=tasteProfile();
+  const finalists=fresh.map(game=>({game,score:recommendationScore(game,profile)}))
+    .sort((a,b)=>b.score-a.score).slice(0,Math.max(1,Math.min(8,Math.ceil(fresh.length/2))));
+  const weights=finalists.map(({score})=>Math.exp((score-finalists[0].score)/3));
+  let ticket=Math.random()*weights.reduce((sum,weight)=>sum+weight,0);
+  const choice=finalists.find((_,index)=>(ticket-=weights[index])<=0)||finalists[0];
+  state.familyPick=choice.game;
+  history.push(coverKey(choice.game));
+  renderSpinCard();
+  enrichImage(choice.game);
+}
+
 (async function(){
   const ds=await store.get("weblib:datasource");if(ds)state.dataSourceUrl=ds;
   const sh=await store.get("weblib:shelves");if(sh){try{state.shelves=JSON.parse(sh)||{}}catch(e){}}
-  document.getElementById("q").addEventListener("input",e=>{state.q=e.target.value;state.source==="live"?debouncedLoad():renderResults()});
+  const mode=await store.get("weblib:cover-mode");
+  if(["flagged","all","off"].includes(mode))state.coverMode=mode;
+  try{
+    const hidden=JSON.parse(await store.get("weblib:hidden-covers"));
+    if(Array.isArray(hidden))state.hiddenCovers=hidden.filter(key=>typeof key==="string");
+  }catch(e){}
+  await loadTheme();
+  if(Object.values(state.shelves).some(shelf=>shelf.status==="played"))state.vibe="foryou";
+  document.getElementById("q").addEventListener("input",e=>{state.q=e.target.value;debouncedLoad()});
+  document.getElementById("vibeq").addEventListener("input",e=>{state.mood=e.target.value;renderVibes();debouncedLoad()});
+  document.getElementById("spinvibe").addEventListener("input",e=>{state.spinMood=e.target.value;resetSpin()});
   document.getElementById("libq").addEventListener("input",e=>{state.libQ=e.target.value;renderLibrary()});
   window.addEventListener("scroll",()=>{
     if(state.view!=="discover"||state.source!=="live"||state.loading||!state.hasMore)return;
     if(window.innerHeight+window.scrollY>document.body.offsetHeight-700)loadMore();
   },{passive:true});
-  setSpinMode("wife");reflectFilterActive();
-  await loadFirst();renderLibrary();
+  setSpinMode("wife");reflectFilterActive();renderVibes();
+  await restartDiscover();renderLibrary();
   if("serviceWorker" in navigator && location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 })();
 </script>

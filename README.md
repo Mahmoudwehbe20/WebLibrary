@@ -1,45 +1,16 @@
 # Web Library
 
-Find, filter, and track every game across every console — plus a Spin tab that
-picks a random local game for date night (2-player) or family (3+).
+Browse and track games, find games by mood, or spin for a new couch co-op or family game.
 
-The app is a static front-end. The full game catalog comes from RAWG through a
-tiny Cloudflare Pages Function (`functions/api/games.js`) so your API key stays
-server-side and there's no CORS hassle.
+- **Discover** supports game-title search, mood phrases such as “cozy farming” and “Zelda-like,” and console, genre and rating filters.
+- **For You** learns from Played games. Higher personal ratings strengthen similar picks, while low ratings and Dropped games reduce them. The taste profile is derived from the library stored in the browser.
+- **Spin** uses the same taste profile, an optional mood, and the selected console filter. Date Night requires local co-op. Family favors titles with three or more local players and keeps a history of picks for the current session.
+- **Cover nudity filter** hides artwork flagged by game metadata. It also supports hiding all artwork and manually hiding individual covers. It does not classify the image itself.
 
-## What's in here
+## Cloudflare Workers deployment
 
-```
-index.html              the app (this is the whole UI)
-functions/api/games.js  serverless proxy -> RAWG, served at /api/games
-manifest.webmanifest    PWA manifest (installable)
-sw.js                   service worker (offline app shell + cached data)
-icons/                  app icons
-```
+The Wrangler project targets the existing `weblibraryy` Worker. Deploy from the repository root through its Cloudflare build integration or with `npx wrangler deploy` from an authorized Cloudflare session.
 
-## Deploy (Cloudflare Pages — ~5 min)
+The same-origin `/api/games` route uses the Worker's `RAWG_KEY` secret. Set it from the Cloudflare dashboard or run `npx wrangler secret put RAWG_KEY`. Keep this key in the Worker environment. Without a key or a reachable catalog, the app uses the bundled starter catalog.
 
-1. Get a free RAWG key at https://rawg.io/apidocs ("Get API Key").
-2. Push this folder to a GitHub repo (or use `wrangler pages deploy`).
-3. In Cloudflare dashboard: **Workers & Pages → Create → Pages →** connect the repo.
-   - Build command: *(none)*
-   - Build output directory: `/` (the repo root)
-4. **Settings → Environment variables →** add `RAWG_KEY` = your key. Redeploy.
-5. Open the site. It auto-calls its own `/api/games`, so the full catalog loads
-   with nothing to configure. Add it to your home screen to install it.
-
-### Local / offline behavior
-If `/api/games` isn't reachable (e.g. opening `index.html` directly), the app
-falls back to a small built-in starter set so it's never blank. Deploying with
-the key switches it to the full 500k+ catalog automatically.
-
-### Optional: separate Worker instead of the Pages Function
-If you'd rather host the proxy elsewhere, deploy any Worker that forwards to
-`api.rawg.io/api/games` (adding your key + `Access-Control-Allow-Origin`), then
-paste its URL in the app's ⚙ Settings → "Custom data source".
-
-## Notes / next ideas
-- True random across the whole catalog: have the proxy pick a random `page` when
-  the app asks for a random spin (RAWG paginates ~20 per page over 500k games).
-- Your shelves are stored locally on the device (localStorage). A future version
-  could sync them via Cloudflare KV if you want them shared across devices.
+A separate RAWG-compatible proxy can be configured under **Settings → Custom data source**. The built-in Worker supports discovery queries and game descriptions. Opening `index.html` directly also works for the starter catalog.

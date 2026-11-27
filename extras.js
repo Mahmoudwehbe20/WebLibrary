@@ -443,7 +443,51 @@ const IMPOSTER_WORDS = {
     "USB drive", "Video call", "Voice memo", "Webcam", "Wi-Fi router",
   ],
 };
-const imposter = { stage: "setup", players: 4, category: "Any category", names: [], namesText: "", turn: 0, revealed: false, word: "", mole: -1, first: 0 };
+const CUSTOM_PARTY_DECK = "custom-words";
+const partyCustomWords = { imposter: [], charades: [] };
+
+function normalizePartyWords(lines) {
+  const unique = new Map();
+  for (const value of lines) {
+    if (typeof value !== "string") continue;
+    const word = value.trim();
+    const key = word.toLowerCase();
+    if (word && !unique.has(key)) unique.set(key, word);
+  }
+  return [...unique.values()];
+}
+
+function customPartyWordEditor(game) {
+  return `<details class="fold"><summary>Custom words</summary>
+    <label for="${game}-custom-words">Write one word or phrase per line.</label>
+    <textarea id="${game}-custom-words" rows="4" placeholder="One word per line">${esc(partyCustomWords[game].join("\n"))}</textarea>
+    <button type="button" class="chip" data-save-party-words>Save word list</button>
+    <p class="local-status" data-party-word-status role="status"></p>
+  </details>`;
+}
+
+function bindCustomPartyWords(root,game,select) {
+  const save = root.querySelector("[data-save-party-words]");
+  const field = document.getElementById(`${game}-custom-words`);
+  const notice = root.querySelector("[data-party-word-status]");
+  save.addEventListener("click",async () => {
+    const words = normalizePartyWords(field.value.split(/\r?\n/));
+    save.disabled = true;
+    const saved = await store.set(`weblib:party-words:${game}`,JSON.stringify(words));
+    save.disabled = false;
+    if(!saved){notice.textContent = "Couldn’t save your words on this device.";return;}
+    partyCustomWords[game] = words;
+    field.value = words.join("\n");
+    const custom = select.querySelector(`option[value="${CUSTOM_PARTY_DECK}"]`);
+    custom.disabled = !words.length;
+    custom.textContent = `My words · ${words.length}`;
+    if(words.length)select.value = CUSTOM_PARTY_DECK;
+    else if(select.value === CUSTOM_PARTY_DECK)select.selectedIndex = 0;
+    notice.textContent = words.length ? `${words.length} ${words.length===1?"word":"words"} saved. My words is selected.` : "Custom list cleared.";
+  });
+}
+
+const imposter = { stage: "setup", players: 4, category: "Any category", names: [], namesText: "", turn: 0, revealed: false, word: "", imposters: 1, moles: [], assignedThrough: -1, first: 0 };
 let lastImposterWord = "";
 const playerName = index => imposter.names[index] || `Player ${index + 1}`;
 const randomChoice = items => items[Math.floor(Math.random() * items.length)];
@@ -452,7 +496,7 @@ function readImposterSetup(form) {
   const values = new FormData(form);
   const players = Number(values.get("players"));
   const namesText = String(values.get("names") || "");
-  return { players, category: values.get("category"), namesText, names: namesText.split(/\r?\n/).map(name => name.trim()).filter(Boolean) };
+  return { players, imposters: Number(values.get("imposters")), category: values.get("category"), namesText, names: namesText.split(/\r?\n/).map(name => name.trim()).filter(Boolean) };
 }
 
 function startImposter(event) {
@@ -463,16 +507,23 @@ function startImposter(event) {
     notice.textContent = "Enter at least four players.";
     return;
   }
+  if (!Number.isSafeInteger(setup.imposters) || setup.imposters < 1 || setup.imposters >= setup.players) {
+    notice.textContent = "Choose at least one imposter and leave one player with the word.";
+    return;
+  }
   if (setup.names.length > setup.players) {
     notice.textContent = "There are more names than players.";
     return;
   }
-  const category = Object.hasOwn(IMPOSTER_WORDS, setup.category) ? setup.category : "Any category";
-  const words = category === "Any category" ? Object.values(IMPOSTER_WORDS).flat() : IMPOSTER_WORDS[category];
-  const word = randomChoice(words.filter(candidate => candidate !== lastImposterWord));
+  const isCustom = setup.category === CUSTOM_PARTY_DECK;
+  const category = isCustom || Object.hasOwn(IMPOSTER_WORDS, setup.category) ? setup.category : "Any category";
+  const words = isCustom ? partyCustomWords.imposter : category === "Any category" ? Object.values(IMPOSTER_WORDS).flat() : IMPOSTER_WORDS[category];
+  if(!words.length){notice.textContent = "Add at least one custom word first.";return;}
+  const choices = words.filter(candidate => candidate !== lastImposterWord);
+  const word = randomChoice(choices.length ? choices : words);
   lastImposterWord = word;
   Object.assign(imposter, setup, { category, stage: "pass", turn: 0, revealed: false, word,
-    mole: Math.floor(Math.random() * setup.players), first: Math.floor(Math.random() * setup.players) });
+    moles: [], assignedThrough: -1, first: Math.floor(Math.random() * setup.players) });
   renderImposter(true);
 }
 
@@ -484,7 +535,15 @@ function hideImposterSecret() {
 
 function imposterPass() {
   if (imposter.stage !== "pass") return;
-  if (!imposter.revealed) imposter.revealed = true;
+  if (!imposter.revealed) {
+    if (imposter.assignedThrough < imposter.turn) {
+      const rolesLeft = imposter.imposters - imposter.moles.length;
+      const playersLeft = imposter.players - imposter.turn;
+      if (Math.random() * playersLeft < rolesLeft) imposter.moles.push(imposter.turn);
+      imposter.assignedThrough = imposter.turn;
+    }
+    imposter.revealed = true;
+  }
   else {
     imposter.revealed = false;
     imposter.turn++;
@@ -498,12 +557,19 @@ function renderImposter(focus = false) {
   let content;
   if (imposter.stage === "setup") {
     content = `<div class="party-card">
-      <h2>Imposter</h2><p>Pass one phone around. Everyone gets the same secret word except one player.</p>
+      <h2>Imposter</h2><p>Pass one phone around. Players share a secret word while the imposters try to blend in.</p>
       <form onsubmit="startImposter(event)">
         <div class="party-options">
           <div><label for="imposter-players">Players</label><input id="imposter-players" name="players" type="number" inputmode="numeric" min="4" step="1" value="${imposter.players}" required></div>
-          <div><label for="imposter-category">Word category</label><select id="imposter-category" name="category">${Object.keys(IMPOSTER_WORDS).map(category => `<option ${imposter.category === category ? "selected" : ""}>${category}</option>`).join("")}</select></div>
+          <div><label for="imposter-count">Imposters</label><input id="imposter-count" name="imposters" type="number" inputmode="numeric" min="1" max="${imposter.players-1}" step="1" value="${imposter.imposters}" required></div>
         </div>
+        <div class="party-options" style="grid-template-columns:1fr;margin-top:12px">
+          <div><label for="imposter-category">Word category</label><select id="imposter-category" name="category">
+            ${Object.keys(IMPOSTER_WORDS).map(category => `<option ${imposter.category === category ? "selected" : ""}>${category}</option>`).join("")}
+            <option value="${CUSTOM_PARTY_DECK}" ${!partyCustomWords.imposter.length?"disabled":""} ${imposter.category===CUSTOM_PARTY_DECK&&partyCustomWords.imposter.length?"selected":""}>My words · ${partyCustomWords.imposter.length}</option>
+          </select></div>
+        </div>
+        ${customPartyWordEditor("imposter")}
         <details class="fold"${imposter.namesText ? " open" : ""}><summary>Player names (optional)</summary>
           <textarea name="names" aria-label="Player names, one per line" placeholder="One name per line">${esc(imposter.namesText)}</textarea>
         </details>
@@ -511,7 +577,7 @@ function renderImposter(focus = false) {
         <button type="submit" class="party-primary">Start round</button>
       </form></div>`;
   } else if (imposter.stage === "pass") {
-    const mole = imposter.turn === imposter.mole;
+    const mole = imposter.moles.at(-1) === imposter.turn;
     const shown = imposter.revealed;
     content = `<div class="party-card party-pass">
       <p class="party-progress">Player ${imposter.turn + 1} of ${imposter.players}</p>
@@ -524,19 +590,33 @@ function renderImposter(focus = false) {
     </div>`;
   } else if (imposter.stage === "clues") {
     content = `<div class="party-card party-pass"><h2>Give your clues</h2>
-      <p><strong>${esc(playerName(imposter.first))}</strong> goes first. Go around once, give one hint each, then vote on who you think is the Imposter.</p>
-      <button type="button" class="party-primary" onclick="imposter.stage='results';renderImposter(true)">Reveal the Imposter</button></div>`;
+      <p><strong>${esc(playerName(imposter.first))}</strong> goes first. Go around once, give one hint each, then vote on who you think ${imposter.imposters===1?"the Imposter is":"the imposters are"}.</p>
+      <button type="button" class="party-primary" onclick="imposter.stage='results';renderImposter(true)">${imposter.imposters===1?"Reveal the Imposter":"Reveal the imposters"}</button></div>`;
   } else {
-    content = `<div class="party-card party-pass"><h2>${esc(playerName(imposter.mole))} was the Imposter</h2>
+    const names = imposter.moles.map(playerName);
+    const heading = names.length===1 ? `${names[0]} was the Imposter` : "The imposters were…";
+    content = `<div class="party-card party-pass"><h2>${esc(heading)}</h2>
+      ${names.length>1?`<p><strong>${esc(names.join(", "))}</strong></p>`:""}
       <p>The secret word was <strong>${esc(imposter.word)}</strong>.</p>
       <button type="button" class="party-primary" onclick="imposter.stage='setup';renderImposter(true)">Play another round</button></div>`;
   }
   root.innerHTML = content + (imposter.stage !== "setup" && imposter.stage !== "results" ?
     '<button type="button" class="party-reset" onclick="imposter.stage=\'setup\';imposter.revealed=false;renderImposter(true)">End round</button>' : "");
+  if (imposter.stage === "setup") {
+    const players = document.getElementById("imposter-players");
+    const count = document.getElementById("imposter-count");
+    players.addEventListener("input",()=>{
+      const max=Number(players.value)-1;
+      if (!Number.isSafeInteger(max)||max<3)return;
+      count.max = max;
+      if (Number(count.value)>max)count.value=max;
+    });
+    bindCustomPartyWords(root,"imposter",document.getElementById("imposter-category"));
+  }
   if (focus) root.querySelector(".party-primary")?.focus({ preventScroll: true });
 }
 
-function initExtras() {
+async function initExtras() {
   const backupInput = document.getElementById("backup-import");
   backupInput.addEventListener("change", () => {
     importLibrary(backupInput.files[0]);
@@ -545,4 +625,11 @@ function initExtras() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) hideImposterSecret();
   });
+  await Promise.all(Object.keys(partyCustomWords).map(async game=>{
+    try {
+      const saved=JSON.parse(await store.get(`weblib:party-words:${game}`));
+      if(Array.isArray(saved))partyCustomWords[game]=normalizePartyWords(saved);
+    } catch {}
+  }));
+  if (state.view === "party" && partyGame !== "spectrum") renderPartyGame();
 }

@@ -159,7 +159,7 @@ function renderPartyGame() {
 }
 
 function charadesDeckLabel(deck) {
-  return deck === "mixed" ? "Any category" : deck;
+  return deck === "mixed" ? "Any category" : deck === CUSTOM_PARTY_DECK ? "My words" : deck;
 }
 
 function renderCharadesSetup() {
@@ -172,8 +172,8 @@ function renderCharadesSetup() {
     <form id="charades-form">
       <div class="party-options">
         <div><label for="charades-deck">Category</label><select id="charades-deck" name="deck">
-          ${[["mixed",CHARADES_MIXED],...Object.entries(CHARADES_DECKS)].map(([deck,words]) =>
-            `<option value="${esc(deck)}" ${charadesOptions.deck===deck?"selected":""}>${esc(charadesDeckLabel(deck))} · ${words.length}</option>`).join("")}
+          ${[["mixed",CHARADES_MIXED],...Object.entries(CHARADES_DECKS),[CUSTOM_PARTY_DECK,partyCustomWords.charades]].map(([deck,words]) =>
+            `<option value="${esc(deck)}" ${!words.length?"disabled":""} ${charadesOptions.deck===deck&&words.length?"selected":""}>${esc(charadesDeckLabel(deck))} · ${words.length}</option>`).join("")}
         </select></div>
         <div><label for="charades-seconds">Round length</label><select id="charades-seconds" name="seconds">
           ${[30,60,90,120].map(seconds=>`<option value="${seconds}" ${charadesOptions.seconds===seconds?"selected":""}>${seconds} sec</option>`).join("")}
@@ -185,11 +185,13 @@ function renderCharadesSetup() {
         <label><input name="mode" type="radio" value="clue" ${charadesOptions.mode==="clue"?"checked":""}> Describe it</label>
       </fieldset>
       <p class="charades-rules">${charadesOptions.mode==="act"?"Use gestures only. Skip talking, sounds, and mouthing the word.":"Describe the prompt without saying it or spelling it out."} Each correct guess earns one point.</p>
+      ${customPartyWordEditor("charades")}
       <label class="charades-sound"><input type="checkbox" name="sound" ${charadesOptions.sound?"checked":""}> Sound cues</label>
       <button type="submit" class="party-primary">Play Charades</button>
     </form>
   </div>`;
   const form = document.getElementById("charades-form");
+  bindCustomPartyWords(setup,"charades",document.getElementById("charades-deck"));
   form.addEventListener("change", event => {
     readCharadesForm(form);
     if (event.target.name === "mode") form.querySelector(".charades-rules").textContent =
@@ -212,7 +214,7 @@ function readCharadesForm(form) {
 }
 
 function shuffledCharadesWords(deck) {
-  const words = (deck === "mixed" ? CHARADES_MIXED : CHARADES_DECKS[deck]).slice();
+  const words = (deck === CUSTOM_PARTY_DECK ? partyCustomWords.charades : deck === "mixed" ? CHARADES_MIXED : CHARADES_DECKS[deck]).slice();
   for (let index = words.length - 1; index > 0; index--) {
     const pick = Math.floor(Math.random() * (index + 1));
     [words[index],words[pick]] = [words[pick],words[index]];

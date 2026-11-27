@@ -141,6 +141,8 @@ let charadesAudio;
 let charadesRound = null;
 let charadesTimer = 0;
 let charadesExitFocus;
+let charadesMotionSign = 1;
+const CHARADES_MOTION_HINT = "No motion readings yet. Try opening WebLibrary in Safari and allow motion if asked.";
 
 function renderPartyGame() {
   const imposterPanel = document.getElementById("imposter");
@@ -182,6 +184,7 @@ function renderCharadesSetup() {
       <p class="charades-rules">${charadesOptions.mode==="act"?"Use gestures only. Skip talking, sounds, and mouthing the word.":"Describe the prompt without saying it or spelling it out."} Each correct guess earns one point.</p>
       <label class="charades-sound"><input type="checkbox" name="sound" ${charadesOptions.sound?"checked":""}> Sound cues</label>
       <button type="submit" class="party-primary">Play Charades</button>
+      <button type="button" id="charades-test" class="clearbtn">Test tilt controls</button>
     </form>
   </div>`;
   const form = document.getElementById("charades-form");
@@ -191,6 +194,7 @@ function renderCharadesSetup() {
       (charadesOptions.mode === "act" ? "Use gestures only. Skip talking, sounds, and mouthing the word." :
         "Describe the prompt without saying it or spelling it out.") + " Each correct guess earns one point.";
   });
+  document.getElementById("charades-test").addEventListener("click",launchCharadesTest);
   form.addEventListener("submit", event => {
     event.preventDefault();
     readCharadesForm(form);
@@ -245,12 +249,12 @@ function charadesCue(kind) {
 }
 
 function getCharadesMotionPermission() {
-  const orientation = window.DeviceOrientationEvent;
-  if (!orientation) return Promise.resolve(false);
+  const sensors = [window.DeviceMotionEvent, window.DeviceOrientationEvent].filter(Boolean);
+  const permission = sensors.find(sensor => typeof sensor.requestPermission === "function");
   try {
-    return typeof orientation.requestPermission === "function"
-      ? orientation.requestPermission().then(result => result === "granted").catch(() => false)
-      : Promise.resolve(true);
+    return permission
+      ? Promise.resolve(permission.requestPermission()).then(result => result === "granted", () => false)
+      : Promise.resolve(sensors.length > 0);
   } catch {
     return Promise.resolve(false);
   }
@@ -270,7 +274,7 @@ function launchCharades() {
   const round = {
     phase:"rotate", deck:charadesOptions.deck, seconds:charadesOptions.seconds, mode:charadesOptions.mode,
     words:shuffledCharadesWords(charadesOptions.deck), history:[], index:0, score:0, motionAllowed:false,
-    permissionPending:true, tiltSeen:false, armed:false, tiltDirection:0, tiltSince:0, feedback:"", feedbackUntil:0,
+    permissionPending:true, tiltSeen:false, armed:false, orientationAt:-Infinity, feedback:"", feedbackUntil:0,
     deadline:0, remaining:0, countdown:0, reason:""
   };
   if (!charadesRound) charadesExitFocus = document.activeElement;
@@ -313,6 +317,7 @@ function tickCharades() {
       round.phase = "playing";
       round.deadline = now + round.seconds * 1000;
       round.remaining = round.seconds;
+      round.readingsBy = now + 2200;
       charadesCue("go");
       renderCharadesStage();
     } else if (remaining !== round.countdown) {
@@ -334,6 +339,10 @@ function tickCharades() {
       return;
     }
     renderCharadesStage();
+  }
+  if (round.motionAllowed && !round.tiltSeen && now >= round.readingsBy) {
+    const status = document.getElementById("charades-motion-status");
+    if (status) status.textContent = "No motion detected · Use the buttons";
   }
   const seconds = Math.ceil((round.deadline-now)/1000);
   if (round.remaining !== seconds) {
@@ -357,41 +366,98 @@ function recordCharadesAnswer(result) {
   round.feedback = result;
   round.feedbackUntil = performance.now() + 420;
   round.armed = false;
-  round.tiltDirection = 0;
   charadesCue(result);
   renderCharadesStage();
 }
 
+function launchCharadesTest() {
+  if (charadesRound) return;
+  charadesExitFocus = document.activeElement;
+  const test = {
+    phase:"test", testStep:"upright", permissionPending:true, motionAllowed:false, tiltSeen:false,
+    armed:false, orientationAt:-Infinity
+  };
+  charadesRound = test;
+  const permission = getCharadesMotionPermission();
+  showCharadesStage(true);
+  renderCharadesStage(true);
+  permission.then(allowed => {
+    if (charadesRound !== test) return;
+    test.permissionPending = false;
+    test.motionAllowed = allowed;
+    renderCharadesStage();
+    setTimeout(() => {
+      if (charadesRound === test && test.motionAllowed && !test.tiltSeen) {
+        document.getElementById("charades-test-status").textContent = CHARADES_MOTION_HINT;
+      }
+    },2200);
+  });
+}
+
 function handleCharadesTilt(event) {
-  const round = charadesRound;
-  if (!round?.motionAllowed || round.phase !== "playing" || document.hidden ||
-    !Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) return;
-
-  if (!round.tiltSeen) {
-    round.tiltSeen = true;
-    document.getElementById("charades-motion-status").textContent = "Tilt controls ready";
-  }
-
-  // The screen’s normal on the vertical axis is positive face up, negative face down.
-  // It works in either landscape direction because yaw is irrelevant here.
+  if (!Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) return;
+  // The vertical component of the screen normal is positive face up and negative face down.
   const vertical = Math.cos(event.beta*Math.PI/180) * Math.cos(event.gamma*Math.PI/180);
-  if (Math.abs(vertical) < .3) {
-    round.armed = true;
-    round.tiltDirection = 0;
-    return;
-  }
-  if (round.feedback || !round.armed || Math.abs(vertical) < .58) {
-    round.tiltDirection = 0;
-    return;
-  }
-  const direction = Math.sign(vertical);
+  readCharadesTilt(vertical, "orientation");
+}
+
+function handleCharadesAcceleration(event) {
+  const raw = event.accelerationIncludingGravity;
+  if (!raw || ![raw.x, raw.y, raw.z].every(Number.isFinite)) return;
+  const linear = event.acceleration;
+  const hasLinear = linear && [linear.x, linear.y, linear.z].every(Number.isFinite);
+  const x = raw.x-(hasLinear ? linear.x : 0);
+  const y = raw.y-(hasLinear ? linear.y : 0);
+  const z = raw.z-(hasLinear ? linear.z : 0);
+  const magnitude = Math.hypot(x,y,z);
+  if (magnitude >= 6.5 && magnitude <= 13.5) readCharadesTilt(z/magnitude, "motion");
+}
+
+function readCharadesTilt(vertical, source) {
+  const current = charadesRound;
+  if (!current?.motionAllowed || !["playing","test"].includes(current.phase) || document.hidden) return;
   const now = performance.now();
-  if (direction !== round.tiltDirection) {
-    round.tiltDirection = direction;
-    round.tiltSince = now;
+  if(source === "orientation") current.orientationAt = now;
+  else if(now-current.orientationAt < 350) return;
+
+  if (!current.tiltSeen) {
+    current.tiltSeen = true;
+    const status = document.getElementById("charades-motion-status") || document.getElementById("charades-test-status");
+    if (status) status.textContent = "Motion detected. Hold the phone sideways and upright.";
+  }
+
+  const threshold = source === "orientation" ? .42 : .52;
+  if (Math.abs(vertical) < .32) {
+    if (!current.armed && current.phase === "playing") {
+      document.getElementById("charades-motion-status").textContent = "Tilt controls ready";
+    }
+    current.armed = true;
+    if (current.phase === "test" && current.testStep === "upright") {
+      current.testStep = "down";
+      renderCharadesStage();
+    }
     return;
   }
-  if (now-round.tiltSince >= 100) recordCharadesAnswer(direction < 0 ? "correct" : "skip");
+  if (!current.armed || Math.abs(vertical) < threshold) return;
+  const result = vertical * (source === "motion" ? charadesMotionSign : 1) < 0 ? "correct" : "skip";
+  if (current.phase === "playing") {
+    if (!current.feedback) recordCharadesAnswer(result);
+    return;
+  }
+
+  if (current.testStep === "down" && (result === "correct" || source === "motion")) {
+    if (source === "motion") {
+      charadesMotionSign = vertical < 0 ? 1 : -1;
+      store.set("weblib:charades-motion-sign",String(charadesMotionSign));
+    }
+    current.testStep = "up";
+  } else if (current.testStep === "up" && result === "skip") {
+    current.testStep = "ready";
+  } else {
+    return;
+  }
+  current.armed = false;
+  renderCharadesStage();
 }
 
 function finishCharades(reason) {
@@ -419,7 +485,21 @@ function renderCharadesStage(focus = false) {
   const root = document.getElementById("charades-stage");
   root.dataset.phase = round.phase;
   root.dataset.feedback = round.phase === "playing" ? round.feedback : "";
-  if (round.phase === "rotate") {
+  if (round.phase === "test") {
+    const steps = {
+      upright:"Hold the phone sideways and upright",
+      down:"Tilt the screen down",
+      up:"Return upright, then tilt the screen up",
+      ready:"Both tilts worked"
+    };
+    const status = round.permissionPending ? "Allow motion access if asked." :
+      !round.motionAllowed ? "Motion access is unavailable in this browser." :
+      round.testStep === "ready" ? "Tilt down for correct and up to skip in a round." :
+      round.tiltSeen ? "" : "Waiting for motion readings…";
+    root.innerHTML = `<div class="charades-message"><h2>${steps[round.testStep]}</h2>
+      <p id="charades-test-status" role="status">${status}</p>
+      <button type="button" data-charades="exit">Back to Charades</button></div>`;
+  } else if (round.phase === "rotate") {
     root.innerHTML = `<div class="charades-message">
       <div class="charades-phone-mark" aria-hidden="true"></div>
       <h2>Turn your phone sideways</h2>
@@ -434,7 +514,7 @@ function renderCharadesStage(focus = false) {
       <button type="button" class="charades-secondary" data-charades="exit">Cancel</button></div>`;
   } else if (round.phase === "playing") {
     const text = round.feedback === "correct" ? "Got it!" : round.feedback === "skip" ? "Skipped" : round.words[round.index];
-    const motionStatus = round.motionAllowed ? (round.tiltSeen ? "Tilt controls ready" : "Tilt or use the buttons") : "Button controls";
+    const motionStatus = round.motionAllowed ? (round.tiltSeen ? "Tilt controls ready" : "Tilt or use the buttons") : "Motion unavailable · Use the buttons";
     root.innerHTML = `<div class="charades-top">
       <button type="button" class="charades-secondary" data-charades="end">End round</button>
       <span id="charades-timer" data-low="${round.remaining<=10}" aria-label="Seconds remaining">${round.remaining}</span>
@@ -464,6 +544,9 @@ function renderCharadesStage(focus = false) {
 }
 
 function initCharades() {
+  store.get("weblib:charades-motion-sign").then(sign => {
+    if (sign === "-1") charadesMotionSign = -1;
+  });
   document.querySelector(".party-picker").addEventListener("click", event => {
     const choice=event.target.closest("[data-party-game]");
     if (!choice) return;
@@ -483,6 +566,7 @@ function initCharades() {
     if (charadesLandscape.matches && charadesRound?.phase==="rotate" && !charadesRound.permissionPending) startCharadesCountdown();
   });
   window.addEventListener("deviceorientation", handleCharadesTilt, {passive:true});
+  window.addEventListener("devicemotion", handleCharadesAcceleration, {passive:true});
   document.addEventListener("keydown", event => {
     if (!charadesRound || event.repeat) return;
     if (event.key==="Escape") closeCharades();
@@ -495,7 +579,7 @@ function initCharades() {
   document.addEventListener("visibilitychange", () => {
     if (charadesRound) {
       charadesRound.armed = false;
-      charadesRound.tiltDirection = 0;
+      charadesRound.orientationAt = -Infinity;
       if (!document.hidden) tickCharades();
     }
   });

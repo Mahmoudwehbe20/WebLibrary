@@ -1,5 +1,5 @@
-const CACHE = "weblib-v6";
-const SHELL = ["./", "./manifest.webmanifest?version=6", "./extras.js?version=5", "./extras.css?version=5", "./wallpapers.js?version=5", "./charades.js?version=6", "./charades.css?version=6"];
+const CACHE = "weblib-v7";
+const SHELL = ["./", "./manifest.webmanifest?version=6", "./extras.js?version=5", "./extras.css?version=5", "./wallpapers.js?version=5", "./charades.js?version=7", "./charades.css?version=6"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));

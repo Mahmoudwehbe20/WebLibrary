@@ -1,5 +1,5 @@
-const CACHE = "weblib-v4";
-const SHELL = ["./", "./manifest.webmanifest", "./extras.js", "./extras.css"];
+const CACHE = "weblib-v5";
+const SHELL = ["./", "./manifest.webmanifest", "./extras.js?version=5", "./extras.css?version=5", "./wallpapers.js?version=5"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -20,7 +20,7 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  if (/\/extras\.(js|css)$/.test(url.pathname)) {
+  if (/\/(?:extras\.(js|css)|wallpapers\.js)$/.test(url.pathname)) {
     event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
     return;
   }

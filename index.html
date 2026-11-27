@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Web Library">
 <meta name="theme-color" content="#14170e">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?version=5">
 <title>Web Library</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,16 +30,9 @@
 
   header{position:sticky;top:0;z-index:20;padding:calc(14px + var(--safe-t)) 18px 12px;
     background:linear-gradient(180deg,var(--headtop) 0%, var(--nav) 70%, transparent);backdrop-filter:blur(8px)}
-  header::before{content:"";position:absolute;top:-30px;left:-10%;width:60%;height:120px;pointer-events:none;
-    background:radial-gradient(ellipse at top left,rgba(167,192,128,.12),transparent 70%)}
   .marquee{display:flex;align-items:baseline;justify-content:space-between;gap:12px;position:relative;z-index:1}
-  .web{position:absolute;top:0;right:0;width:230px;height:140px;z-index:0;pointer-events:none}
-  .web path{fill:none;stroke:rgba(201,203,184,.16);stroke-width:1}
-  .web .anchor{fill:rgba(201,203,184,.22)}
-  .wordmark{font-family:var(--display);font-weight:700;font-size:21px;letter-spacing:.1em;white-space:nowrap;
-    color:var(--sage);text-transform:uppercase;text-shadow:0 0 18px rgba(167,192,128,.4),0 0 2px rgba(167,192,128,.5);animation:breathe 5s ease-in-out infinite}
-  @keyframes breathe{0%,100%{text-shadow:0 0 16px rgba(167,192,128,.3),0 0 2px rgba(167,192,128,.5)}50%{text-shadow:0 0 26px rgba(167,192,128,.5),0 0 3px rgba(167,192,128,.6)}}
-  .tagline{font-family:var(--mono);font-size:10.5px;color:var(--faint);letter-spacing:.04em;margin-top:2px}
+  .wordmark{font-family:var(--display);font-weight:700;font-size:21px;letter-spacing:.08em;white-space:nowrap;
+    color:var(--text);text-transform:uppercase}
   .gear{background:none;border:1px solid var(--line);color:var(--muted);width:38px;height:38px;border-radius:10px;font-size:17px;cursor:pointer;flex:none}
   .gear:active{background:var(--elev)}
 
@@ -184,26 +177,16 @@
   .savebtn{width:100%;margin-top:18px;background:var(--bark);border:none;color:#241809;font-family:var(--display);font-weight:700;font-size:15px;padding:13px;border-radius:12px;cursor:pointer}
   .status{font-family:var(--mono);font-size:11px;margin-top:10px;text-align:center;color:var(--faint)}
 
-  .swatches{display:flex;gap:10px}
-  .swatch{flex:1;display:flex;flex-direction:column;gap:7px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);align-items:center}
-  .swatch input[type=color]{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;padding:3px}
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<link rel="stylesheet" href="extras.css">
+<link rel="stylesheet" href="extras.css?version=5">
 </head>
 <body>
-<div id="wallpaper" data-scene="off" aria-hidden="true"></div>
+<div id="wallpaper" data-scene="plain" aria-hidden="true"><canvas id="wallpaper-canvas"></canvas></div>
 <div id="app">
   <header>
-    <svg class="web" viewBox="0 0 200 120" preserveAspectRatio="xMaxYMin meet" aria-hidden="true">
-      <path d="M200,0 L60,4 M200,0 L18,30 M200,0 L8,66 M200,0 L30,104 M200,0 L90,116"/>
-      <path d="M155,1 L142,10 L139,21 L146,33 L165,37"/>
-      <path d="M113,2 L87,19 L81,41 L95,64 L132,72"/>
-      <path d="M74,4 L36,27 L27,59 L47,94 L101,104"/>
-      <circle class="anchor" cx="200" cy="0" r="2.5"/>
-    </svg>
     <div class="marquee">
-      <div><div class="wordmark">WEB LIBRARY</div><div class="tagline">// every game, caught in one web</div></div>
+      <div class="wordmark">WEB LIBRARY</div>
       <button class="gear" onclick="openSettings()" aria-label="Settings">⚙</button>
     </div>
     <div class="tabs">
@@ -295,15 +278,28 @@
     </details>
     <details class="fold" id="wallpaper-section" open>
       <summary>Wallpaper</summary>
-      <div class="wallpaper-modes" id="wallpaper-modes"></div>
-      <div class="wallpaper-controls">
-        <label>Accent<input id="wallpaper-tint" type="color" value="#8abbd4"></label>
-        <label>Dim<input id="wallpaper-dim" type="range" min="15" max="85" value="46"></label>
-        <label>Motion<select id="wallpaper-motion"><option value="still">Still</option><option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option></select></label>
+      <div class="wallpaper-preview">
+        <canvas id="wallpaper-preview" width="480" height="196" aria-hidden="true"></canvas>
+        <span id="wallpaper-current"></span>
       </div>
-      <div class="control-pair"><button type="button" class="chip" onclick="document.getElementById('wallpaper-file').click()">Use a photo or video</button>
-      <button type="button" class="chip" id="wallpaper-remove" onclick="removeWallpaper()" hidden>Remove upload</button></div>
-      <input type="file" id="wallpaper-file" accept="image/*,video/*" hidden>
+      <div class="wallpaper-search">
+        <label for="wallpaper-query">Search animated wallpapers</label>
+        <input type="search" id="wallpaper-query" placeholder="Zelda, forest, neon rain, space…" maxlength="100" autocomplete="off">
+      </div>
+      <div class="wallpaper-shortcuts" aria-label="Suggested wallpaper searches">
+        <button type="button" class="chip" data-wall-search="Zelda">Zelda-inspired</button>
+        <button type="button" class="chip" data-wall-search="Pixel art">Pixel art</button>
+        <button type="button" class="chip" data-wall-search="Space">Space</button>
+        <button type="button" class="chip" data-wall-search="Rain">Rain</button>
+      </div>
+      <p id="wallpaper-results" class="local-status" aria-live="polite"></p>
+      <div class="wallpaper-modes" id="wallpaper-modes"></div>
+      <button type="button" class="chip" id="wallpaper-create" hidden></button>
+      <button type="button" class="chip" id="wallpaper-browse">Show all scenes</button>
+      <div class="wallpaper-controls">
+        <div><label for="wallpaper-dim">Dim wallpaper</label><input id="wallpaper-dim" type="range" min="0" max="80" value="30"></div>
+        <div><label for="wallpaper-motion">Motion</label><select id="wallpaper-motion"><option value="still">Still</option><option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option></select></div>
+      </div>
       <div class="local-status" id="wallpaper-status" role="status"></div>
     </details>
     <details class="fold">
@@ -315,23 +311,11 @@
     <button class="savebtn" onclick="saveSettings()">Save &amp; reload data</button>
       <div class="status" id="dsstatus"></div>
     </details>
-    <details class="fold">
-      <summary>Theme and web emblem</summary>
-      <div class="field"><label>Web emblem</label>
-      <div class="chips" id="motifchips"></div></div>
-    <div class="field"><label>Theme preset</label><div class="chips" id="presetchips"></div></div>
-    <div class="field"><label>Custom colors</label>
-      <div class="swatches">
-        <label class="swatch">Background<input type="color" id="c-bg" oninput="setCustomColor('bg',this.value)"></label>
-        <label class="swatch">Accent<input type="color" id="c-accent" oninput="setCustomColor('accent',this.value)"></label>
-        <label class="swatch">Highlight<input type="color" id="c-highlight" oninput="setCustomColor('highlight',this.value)"></label>
-      </div>
-      <button class="clearbtn" style="margin-top:14px" onclick="saveCustomPreset()">Save these as a preset</button>
-      </div>
-    </details>
+
   </div></div>
 
-<script src="extras.js"></script>
+<script src="extras.js?version=5"></script>
+<script src="wallpapers.js?version=5"></script>
 <script>
 const store={
   async get(k){
@@ -780,7 +764,7 @@ function renderLibrary(){
   games=filterAll(games);
   games.sort((a,b)=>(state.shelves[b.id].addedAt||0)-(state.shelves[a.id].addedAt||0));
   document.getElementById("librarygrid").innerHTML=games.length?games.map(gameCard).join(""):
-    `<div class="empty" style="grid-column:1/-1"><div class="big">${ids.length?"Nothing caught here":"Your web is empty"}</div>${ids.length?"Loosen the shelf or filters above.":"Find a game in Discover and add it to a shelf."}</div>`;
+    `<div class="empty" style="grid-column:1/-1"><div class="big">${ids.length?"No games match":"Your library is empty"}</div>${ids.length?"Loosen the shelf or filters above.":"Find a game in Discover and add it to a shelf."}</div>`;
   enrichList(games);
 }
 
@@ -941,7 +925,7 @@ function reflectFilterActive(){const f=state.filters;const on=f.minRating||f.min
 
 function openSettings(){hideImposterSecret();document.getElementById("dsinput").value=state.dataSourceUrl;
   document.getElementById("connstatus").innerHTML=state.source==="live"?'<span style="color:var(--sage)">● Live — full catalog connected</span>':'<span style="color:var(--honey)">● Starter set (offline / not yet deployed)</span>';
-  document.getElementById("dsstatus").textContent="";renderAppearance();showSheet("settingssheet")}
+  document.getElementById("dsstatus").textContent="";showSheet("settingssheet");drawWallpaperPreview()}
 async function saveSettings(){state.dataSourceUrl=document.getElementById("dsinput").value.trim();await store.set("weblib:datasource",state.dataSourceUrl);
   const st=document.getElementById("dsstatus");st.textContent="Reloading…";await loadFirst();openSettings();
   st.textContent=state.source==="live"?"✓ Connected — full catalog loaded":"Using starter set — couldn't reach a live source"}
@@ -967,77 +951,6 @@ function debouncedLoad(){
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function initials(n){return n.replace(/[^a-zA-Z0-9 ]/g,"").split(" ").filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?"}
 function gradFor(n){let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%1000;const a=70+(h%80);const b=40+((h>>2)%40);return `linear-gradient(145deg,hsl(${a} 30% 19%),hsl(${b} 34% 12%))`}
-
-/* ============ THEME ENGINE ============ */
-const PRESETS=[
-  {name:"Jungle",bg:"#14170e",accent:"#a7c080",highlight:"#d9a85c",text:"#ece7d6"},
-  {name:"Midnight",bg:"#0e1320",accent:"#6fb1d6",highlight:"#e0b15c",text:"#e6ecf2"},
-  {name:"Dusk",bg:"#1a1018",accent:"#c98ba0",highlight:"#e0a86a",text:"#efe4ea"},
-  {name:"Slate",bg:"#16181b",accent:"#c9cdd2",highlight:"#e0a85c",text:"#eceef0"},
-  {name:"Ember",bg:"#1a1410",accent:"#e0894c",highlight:"#e8c25a",text:"#efe7da"},
-  {name:"Abyss",bg:"#0d1414",accent:"#5fc9b6",highlight:"#d9a85c",text:"#e2ebe8"}
-];
-const MOTIFS={
-  web:`<path d="M200,0 L60,4 M200,0 L18,30 M200,0 L8,66 M200,0 L30,104 M200,0 L90,116"/><path d="M155,1 L142,10 L139,21 L146,33 L165,37"/><path d="M113,2 L87,19 L81,41 L95,64 L132,72"/><path d="M74,4 L36,27 L27,59 L47,94 L101,104"/><circle class="anchor" cx="200" cy="0" r="2.5"/>`,
-  dense:`<path d="M200,0 L60,4 M200,0 L30,18 M200,0 L12,44 M200,0 L8,74 M200,0 L24,104 M200,0 L66,118"/><path d="M160,1 L150,8 L146,18 L150,30 L168,33"/><path d="M128,2 L106,14 L98,32 L106,54 L142,60"/><path d="M96,3 L64,22 L54,50 L66,82 L116,90"/><path d="M66,4 L30,30 L20,66 L38,102 L96,112"/><circle class="anchor" cx="200" cy="0" r="2.5"/>`,
-  spider:`<path d="M200,0 L120,40"/><g stroke="rgba(201,203,184,.34)" stroke-width="1.2" fill="none"><path d="M120,52 C104,44 96,52 92,40 M120,52 C104,54 94,64 86,58 M120,52 C108,66 110,78 100,80 M120,56 C136,48 144,56 150,44 M120,56 C136,58 146,68 154,62 M120,56 C132,70 130,82 140,84"/></g><ellipse cx="120" cy="54" rx="6" ry="8" fill="rgba(201,203,184,.5)"/><circle cx="120" cy="45" r="3.4" fill="rgba(201,203,184,.5)"/>`,
-  webspider:`<path d="M200,0 L60,4 M200,0 L18,30 M200,0 L8,66 M200,0 L30,104 M200,0 L90,116"/><path d="M113,2 L87,19 L81,41 L95,64 L132,72"/><path d="M74,4 L36,27 L27,59 L47,94 L101,104"/><circle class="anchor" cx="200" cy="0" r="2.5"/><path d="M70,52 L70,40"/><g stroke="rgba(201,203,184,.4)" stroke-width="1.1" fill="none"><path d="M70,60 C58,54 52,60 48,50 M70,60 C58,68 50,76 44,70 M70,64 C82,58 88,64 92,54 M70,64 C82,72 88,80 94,74"/></g><ellipse cx="70" cy="61" rx="5" ry="7" fill="rgba(201,203,184,.55)"/><circle cx="70" cy="53" r="3" fill="rgba(201,203,184,.55)"/>`,
-  none:``
-};
-const theme={bg:"#14170e",accent:"#a7c080",highlight:"#d9a85c",text:"#ece7d6",motif:"web"};
-function hx(h){h=h.replace("#","");if(h.length===3)h=h.split("").map(c=>c+c).join("");return[parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
-function toHex(r,g,b){return"#"+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")).join("")}
-function mix(a,b,t){const A=hx(a),B=hx(b);return toHex(A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t)}
-function lum(h){const c=hx(h).map(v=>v/255);return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]}
-function rgbaStr(h,a){const c=hx(h);return`rgba(${c[0]},${c[1]},${c[2]},${a})`}
-function applyTheme(){
-  const R=document.documentElement.style;
-  R.setProperty("--bg",theme.bg);
-  R.setProperty("--panel",mix(theme.bg,"#ffffff",.06));
-  R.setProperty("--elev",mix(theme.bg,"#ffffff",.11));
-  R.setProperty("--headtop",mix(theme.bg,"#ffffff",.03));
-  R.setProperty("--nav",rgbaStr(theme.bg,.92));
-  R.setProperty("--text",theme.text);
-  R.setProperty("--muted",mix(theme.text,theme.bg,.42));
-  R.setProperty("--faint",mix(theme.text,theme.bg,.62));
-  R.setProperty("--sage",theme.accent);
-  R.setProperty("--moss",mix(theme.accent,"#000000",.18));
-  R.setProperty("--honey",theme.highlight);
-  R.setProperty("--played",theme.highlight);
-  R.setProperty("--accent-fg",lum(theme.accent)>.45?"#14170e":"#ffffff");
-  const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute("content",theme.bg);
-}
-function renderMotif(){const el=document.querySelector(".web");if(el)el.innerHTML=MOTIFS[theme.motif]||MOTIFS.web}
-async function persistTheme(){await store.set("weblib:theme",JSON.stringify(theme))}
-async function customPresets(){const r=await store.get("weblib:themepresets");try{return r?JSON.parse(r):[]}catch(e){return[]}}
-async function renderAppearance(){
-  document.getElementById("motifchips").innerHTML=Object.keys(MOTIFS).map(k=>{
-    const labels={web:"Web",dense:"Dense web",spider:"Spider",webspider:"Web + spider",none:"None"};
-    return `<div class="chip ${theme.motif===k?"on":""}" onclick="setMotif('${k}')">${labels[k]}</div>`}).join("");
-  const customs=await customPresets();
-  const all=PRESETS.concat(customs);state._presets=all;
-  document.getElementById("presetchips").innerHTML=all.map((p,i)=>{
-    const on=theme.bg===p.bg&&theme.accent===p.accent&&theme.highlight===p.highlight;
-    return `<div class="chip ${on?"on":""}" onclick="applyPresetIdx(${i})">${esc(p.name)}</div>`}).join("");
-  document.getElementById("c-bg").value=theme.bg;
-  document.getElementById("c-accent").value=theme.accent;
-  document.getElementById("c-highlight").value=theme.highlight;
-}
-function setMotif(k){theme.motif=k;renderMotif();persistTheme();renderAppearance()}
-function applyPreset(p){theme.bg=p.bg;theme.accent=p.accent;theme.highlight=p.highlight;theme.text=p.text||theme.text;applyTheme();persistTheme();renderAppearance()}
-function applyPresetIdx(i){const p=(state._presets||[])[i];if(p)applyPreset(p)}
-function setCustomColor(key,val){theme[key]=val;applyTheme();persistTheme();renderAppearance()}
-async function saveCustomPreset(){
-  const name=prompt("Name this preset:");if(!name)return;
-  const customs=await customPresets();
-  customs.push({name:name.slice(0,24),bg:theme.bg,accent:theme.accent,highlight:theme.highlight,text:theme.text});
-  await store.set("weblib:themepresets",JSON.stringify(customs));renderAppearance();
-}
-async function loadTheme(){
-  const r=await store.get("weblib:theme");
-  if(r){try{Object.assign(theme,JSON.parse(r))}catch(e){}}
-  applyTheme();renderMotif();
-}
 
 async function rollSpin(){
   if(spinLoad)return;
@@ -1093,8 +1006,8 @@ async function rollSpin(){
     const hidden=JSON.parse(await store.get("weblib:hidden-covers"));
     if(Array.isArray(hidden))state.hiddenCovers=hidden.filter(key=>typeof key==="string");
   }catch(e){}
-  await loadTheme();
   initExtras();
+  initWallpapers();
   if(Object.values(state.shelves).some(shelf=>shelf.status==="played"))state.vibe="foryou";
   document.getElementById("q").addEventListener("input",e=>{state.q=e.target.value;debouncedLoad()});
   document.getElementById("vibeq").addEventListener("input",e=>{state.mood=e.target.value;renderVibes();debouncedLoad()});

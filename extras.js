@@ -443,6 +443,21 @@ const IMPOSTER_WORDS = {
     "USB drive", "Video call", "Voice memo", "Webcam", "Wi-Fi router",
   ],
 };
+const IMPOSTER_CATEGORY_HINTS = {
+  "Around the house": "Daily routine",
+  Food: "On the menu",
+  Places: "Meet me there",
+  "Video games": "Play",
+  Animals: "Instinct",
+  "Sports & games": "Practice",
+  "Movies & TV": "Scene",
+  Jobs: "On the clock",
+  Hobbies: "Unwind",
+  "Nature & space": "Wonder",
+  "Travel & transport": "On the move",
+  "Everyday tech": "Connect"
+};
+
 const CUSTOM_PARTY_DECK = "custom-words";
 const partyCustomWords = { imposter: [], charades: [] };
 
@@ -457,9 +472,26 @@ function normalizePartyWords(lines) {
   return [...unique.values()];
 }
 
+function readImposterCustomWord(line) {
+  const separator = line.indexOf("|");
+  if (separator === -1) return { word:line, hint:"" };
+  const word = line.slice(0,separator).trim();
+  const hint = line.slice(separator+1).trim();
+  // Older custom lists could contain a literal pipe.
+  if (!word || hint.includes("|") || (hint && hint.split(/\s+/).length>3)) return { word:line, hint:"" };
+  return { word, hint };
+}
+
+function imposterWordPool(category) {
+  if(category===CUSTOM_PARTY_DECK) return partyCustomWords.imposter.map(readImposterCustomWord);
+  const categories=category==="Any category"?Object.entries(IMPOSTER_WORDS):[[category,IMPOSTER_WORDS[category]]];
+  return categories.flatMap(([name,words])=>words.map(word=>({word,hint:IMPOSTER_CATEGORY_HINTS[name]})));
+}
+
 function customPartyWordEditor(game) {
   return `<details class="fold"><summary>Custom words</summary>
     <label for="${game}-custom-words">Write one word or phrase per line.</label>
+    ${game==="imposter"?'<p class="help">For an optional category hint, use one to three words after a vertical bar, like <code>Hoodie | Closet</code>.</p>':""}
     <textarea id="${game}-custom-words" rows="4" placeholder="One word per line">${esc(partyCustomWords[game].join("\n"))}</textarea>
     <button type="button" class="chip" data-save-party-words>Save word list</button>
     <p class="local-status" data-party-word-status role="status"></p>
@@ -472,6 +504,10 @@ function bindCustomPartyWords(root,game,select) {
   const notice = root.querySelector("[data-party-word-status]");
   save.addEventListener("click",async () => {
     const words = normalizePartyWords(field.value.split(/\r?\n/));
+    if(game==="imposter" && words.some(line=>line.includes("|") && readImposterCustomWord(line).word===line)){
+      notice.textContent = "Use a word before the vertical bar and up to three hint words after it.";
+      return;
+    }
     save.disabled = true;
     const saved = await store.set(`weblib:party-words:${game}`,JSON.stringify(words));
     save.disabled = false;
@@ -487,7 +523,7 @@ function bindCustomPartyWords(root,game,select) {
   });
 }
 
-const imposter = { stage: "setup", players: 4, category: "Any category", names: [], namesText: "", turn: 0, revealed: false, word: "", imposters: 1, moles: [], assignedThrough: -1, first: 0 };
+const imposter = { stage: "setup", players: 4, category: "Any category", names: [], namesText: "", turn: 0, revealed: false, word: "", hint: "", hintsEnabled: false, imposters: 1, moles: [], assignedThrough: -1, first: 0 };
 let lastImposterWord = "";
 const playerName = index => imposter.names[index] || `Player ${index + 1}`;
 const randomChoice = items => items[Math.floor(Math.random() * items.length)];
@@ -496,7 +532,7 @@ function readImposterSetup(form) {
   const values = new FormData(form);
   const players = Number(values.get("players"));
   const namesText = String(values.get("names") || "");
-  return { players, imposters: Number(values.get("imposters")), category: values.get("category"), namesText, names: namesText.split(/\r?\n/).map(name => name.trim()).filter(Boolean) };
+  return { players, hintsEnabled: values.has("hints"), imposters: Number(values.get("imposters")), category: values.get("category"), namesText, names: namesText.split(/\r?\n/).map(name => name.trim()).filter(Boolean) };
 }
 
 function startImposter(event) {
@@ -517,12 +553,12 @@ function startImposter(event) {
   }
   const isCustom = setup.category === CUSTOM_PARTY_DECK;
   const category = isCustom || Object.hasOwn(IMPOSTER_WORDS, setup.category) ? setup.category : "Any category";
-  const words = isCustom ? partyCustomWords.imposter : category === "Any category" ? Object.values(IMPOSTER_WORDS).flat() : IMPOSTER_WORDS[category];
+  const words = imposterWordPool(category);
   if(!words.length){notice.textContent = "Add at least one custom word first.";return;}
-  const choices = words.filter(candidate => candidate !== lastImposterWord);
-  const word = randomChoice(choices.length ? choices : words);
+  const choices = words.filter(candidate => candidate.word !== lastImposterWord);
+  const { word, hint } = randomChoice(choices.length ? choices : words);
   lastImposterWord = word;
-  Object.assign(imposter, setup, { category, stage: "pass", turn: 0, revealed: false, word,
+  Object.assign(imposter, setup, { category, stage: "pass", turn: 0, revealed: false, word, hint,
     moles: [], assignedThrough: -1, first: Math.floor(Math.random() * setup.players) });
   renderImposter(true);
 }
@@ -569,6 +605,7 @@ function renderImposter(focus = false) {
             <option value="${CUSTOM_PARTY_DECK}" ${!partyCustomWords.imposter.length?"disabled":""} ${imposter.category===CUSTOM_PARTY_DECK&&partyCustomWords.imposter.length?"selected":""}>My words · ${partyCustomWords.imposter.length}</option>
           </select></div>
         </div>
+        <label class="charades-sound" style="margin-top:12px"><input type="checkbox" name="hints" ${imposter.hintsEnabled?"checked":""}> Give imposters a hint</label>
         ${customPartyWordEditor("imposter")}
         <details class="fold"${imposter.namesText ? " open" : ""}><summary>Player names (optional)</summary>
           <textarea name="names" aria-label="Player names, one per line" placeholder="One name per line">${esc(imposter.namesText)}</textarea>
@@ -584,6 +621,7 @@ function renderImposter(focus = false) {
       <h2>${shown ? esc(playerName(imposter.turn)) : "Pass to " + esc(playerName(imposter.turn))}</h2>
       ${shown ? `<div class="secret-card ${mole ? "is-mole" : ""}"><small>${mole ? "Your role" : "Secret word"}</small>
         <strong>${mole ? "Imposter" : esc(imposter.word)}</strong>
+        ${mole&&imposter.hintsEnabled&&imposter.hint?`<span class="imposter-hint">Category hint · <b>${esc(imposter.hint)}</b></span>`:""}
         <span>${mole ? "Listen to the clues and try to blend in." : "Give a hint without saying the word."}</span></div>`
         : '<div class="secret-card is-hidden" aria-hidden="true">•••</div><p>Make sure only this player can see the screen.</p>'}
       <button type="button" class="party-primary" onclick="imposterPass()">${shown ? "Hide and pass" : "Reveal my card"}</button>

@@ -523,7 +523,7 @@ function bindCustomPartyWords(root,game,select) {
   });
 }
 
-const imposter = { stage: "setup", players: 4, category: "Any category", names: [], namesText: "", turn: 0, revealed: false, word: "", hint: "", hintsEnabled: false, imposters: 1, moles: [], assignedThrough: -1, first: 0 };
+const imposter = { stage: "setup", players: 4, category: "Any category", names: [], namesText: "", turn: 0, revealed: false, word: "", hint: "", hintsEnabled: false, stealEnabled: false, outcome: "", imposters: 1, moles: [], assignedThrough: -1, first: 0 };
 let lastImposterWord = "";
 const playerName = index => imposter.names[index] || `Player ${index + 1}`;
 const randomChoice = items => items[Math.floor(Math.random() * items.length)];
@@ -532,7 +532,7 @@ function readImposterSetup(form) {
   const values = new FormData(form);
   const players = Number(values.get("players"));
   const namesText = String(values.get("names") || "");
-  return { players, hintsEnabled: values.has("hints"), imposters: Number(values.get("imposters")), category: values.get("category"), namesText, names: namesText.split(/\r?\n/).map(name => name.trim()).filter(Boolean) };
+  return { players, hintsEnabled: values.has("hints"), stealEnabled: values.has("steal"), imposters: Number(values.get("imposters")), category: values.get("category"), namesText, names: namesText.split(/\r?\n/).map(name => name.trim()).filter(Boolean) };
 }
 
 function startImposter(event) {
@@ -558,7 +558,7 @@ function startImposter(event) {
   const choices = words.filter(candidate => candidate.word !== lastImposterWord);
   const { word, hint } = randomChoice(choices.length ? choices : words);
   lastImposterWord = word;
-  Object.assign(imposter, setup, { category, stage: "pass", turn: 0, revealed: false, word, hint,
+  Object.assign(imposter, setup, { category, stage: "pass", turn: 0, revealed: false, word, hint, outcome: "",
     moles: [], assignedThrough: -1, first: Math.floor(Math.random() * setup.players) });
   renderImposter(true);
 }
@@ -588,6 +588,40 @@ function imposterPass() {
   renderImposter(true);
 }
 
+function revealImposterRoles() {
+  if (imposter.stage !== "clues") return;
+  imposter.stage = imposter.stealEnabled ? "roles" : "results";
+  renderImposter(true);
+}
+
+function resolveImposterVote(caught) {
+  if (imposter.stage !== "roles") return;
+  if (caught) imposter.stage = "steal";
+  else {
+    imposter.outcome = "escaped";
+    imposter.stage = "results";
+  }
+  renderImposter(true);
+}
+
+function normalizeImposterGuess(value) {
+  return value.normalize("NFKC").trim().toLowerCase()
+    .replace(/[‘’]/g,"'").replace(/[–—]/g,"-").replace(/\s+/g," ");
+}
+
+function submitImposterSteal(event) {
+  event.preventDefault();
+  if (imposter.stage !== "steal") return;
+  const guess = String(new FormData(event.currentTarget).get("guess") || "");
+  if (!guess.trim()) {
+    document.getElementById("imposter-guess-status").textContent = "Type your guess first.";
+    return;
+  }
+  imposter.outcome = normalizeImposterGuess(guess) === normalizeImposterGuess(imposter.word) ? "stolen" : "caught";
+  imposter.stage = "results";
+  renderImposter(true);
+}
+
 function renderImposter(focus = false) {
   const root = document.getElementById("imposter");
   let content;
@@ -606,6 +640,8 @@ function renderImposter(focus = false) {
           </select></div>
         </div>
         <label class="charades-sound" style="margin-top:12px"><input type="checkbox" name="hints" ${imposter.hintsEnabled?"checked":""}> Give imposters a hint</label>
+        <label class="charades-sound" style="margin-top:8px"><input type="checkbox" name="steal" ${imposter.stealEnabled?"checked":""}> Imposter steal</label>
+        <p class="help">If caught, the imposters get one shared guess to win by naming the word.</p>
         ${customPartyWordEditor("imposter")}
         <details class="fold"${imposter.namesText ? " open" : ""}><summary>Player names (optional)</summary>
           <textarea name="names" aria-label="Player names, one per line" placeholder="One name per line">${esc(imposter.namesText)}</textarea>
@@ -629,12 +665,32 @@ function renderImposter(focus = false) {
   } else if (imposter.stage === "clues") {
     content = `<div class="party-card party-pass"><h2>Give your clues</h2>
       <p><strong>${esc(playerName(imposter.first))}</strong> goes first. Go around once, give one hint each, then vote on who you think ${imposter.imposters===1?"the Imposter is":"the imposters are"}.</p>
-      <button type="button" class="party-primary" onclick="imposter.stage='results';renderImposter(true)">${imposter.imposters===1?"Reveal the Imposter":"Reveal the imposters"}</button></div>`;
+      <button type="button" class="party-primary" onclick="revealImposterRoles()">${imposter.imposters===1?"Reveal the Imposter":"Reveal the imposters"}</button></div>`;
+  } else if (imposter.stage === "roles") {
+    const names = imposter.moles.map(playerName).join(", ");
+    content = `<div class="party-card party-pass"><h2>${imposter.imposters===1?"The imposter":"The imposters"}</h2>
+      <p><strong>${esc(names)}</strong></p>
+      <p>Did the group catch ${imposter.imposters===1?"the imposter":"the imposters"} in the vote?</p>
+      <button type="button" class="party-primary" onclick="resolveImposterVote(true)">Caught · let them guess</button>
+      <button type="button" class="chip" style="margin-top:10px" onclick="resolveImposterVote(false)">Escaped · reveal the word</button></div>`;
+  } else if (imposter.stage === "steal") {
+    content = `<div class="party-card party-pass"><h2>Guess to steal the win</h2>
+      <p>${imposter.imposters===1?"The caught imposter gets one guess.":"The caught imposters get one shared guess."} Type the secret word or phrase.</p>
+      <form onsubmit="submitImposterSteal(event)">
+        <div class="field"><label for="imposter-steal-guess">Secret word or phrase</label>
+          <input id="imposter-steal-guess" name="guess" required autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+        <p id="imposter-guess-status" class="local-status" role="status"></p>
+        <button type="submit" class="party-primary">Lock in guess</button>
+      </form></div>`;
   } else {
     const names = imposter.moles.map(playerName);
-    const heading = names.length===1 ? `${names[0]} was the Imposter` : "The imposters were…";
-    content = `<div class="party-card party-pass"><h2>${esc(heading)}</h2>
-      ${names.length>1?`<p><strong>${esc(names.join(", "))}</strong></p>`:""}
+    const roleReveal = names.length===1 ? `${names[0]} was the Imposter` : "The imposters were…";
+    const winner = imposter.outcome === "caught" ? "The group wins!" : names.length===1 ? "The imposter wins!" : "The imposters win!";
+    const detail = imposter.outcome === "stolen" ? "They guessed the secret word after being caught." :
+      imposter.outcome === "caught" ? "Their guess didn’t match the secret word." : "They made it through the vote.";
+    content = `<div class="party-card party-pass"><h2>${esc(imposter.outcome ? winner : roleReveal)}</h2>
+      ${imposter.outcome?`<p>${detail}</p>`:""}
+      ${names.length>1||imposter.outcome?`<p><strong>${esc(names.join(", "))}</strong></p>`:""}
       <p>The secret word was <strong>${esc(imposter.word)}</strong>.</p>
       <button type="button" class="party-primary" onclick="imposter.stage='setup';renderImposter(true)">Play another round</button></div>`;
   }

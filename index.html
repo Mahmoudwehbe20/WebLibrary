@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Web Library">
 <meta name="theme-color" content="#14170e">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest?version=6">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?version=5">
 <title>Web Library</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -180,6 +180,7 @@
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <link rel="stylesheet" href="extras.css?version=5">
+<link rel="stylesheet" href="charades.css?version=6">
 </head>
 <body>
 <div id="wallpaper" data-scene="plain" aria-hidden="true"><canvas id="wallpaper-canvas"></canvas></div>
@@ -231,7 +232,12 @@
   </section>
 
   <section id="view-party" style="display:none" aria-label="Party games">
+    <div class="party-picker" role="group" aria-label="Choose a party game">
+      <button type="button" class="chip" data-party-game="imposter" aria-pressed="true">Imposter</button>
+      <button type="button" class="chip" data-party-game="charades" aria-pressed="false">Charades</button>
+    </div>
     <div id="imposter" class="imposter"></div>
+    <div id="charades-setup" class="imposter" hidden></div>
   </section>
 
   <section id="view-library" style="display:none">
@@ -252,6 +258,8 @@
   <button id="nav-party" onclick="setView('party')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12c0-3 5-6 8-8 3 2 8 5 8 8s-5 6-8 8c-3-2-8-5-8-8Z"/><circle cx="12" cy="12" r="2"/></svg>Party</button>
   <button id="nav-library" onclick="setView('library')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h16M4 19h16"/></svg>Library</button>
 </div></nav>
+
+<section id="charades-stage" class="charades-stage" aria-label="Charades round" hidden></section>
 
 <div class="scrim" id="scrim" onclick="closeSheets()"></div>
 
@@ -316,6 +324,7 @@
 
 <script src="extras.js?version=5"></script>
 <script src="wallpapers.js?version=5"></script>
+<script src="charades.js?version=6"></script>
 <script>
 const store={
   async get(k){
@@ -933,7 +942,7 @@ async function saveSettings(){state.dataSourceUrl=document.getElementById("dsinp
 function setView(v){if(state.view==="party"&&v!=="party")hideImposterSecret();state.view=v;
   ["discover","spin","party","library"].forEach(x=>{document.getElementById("view-"+x).style.display=v===x?"":"none";
     document.getElementById("tab-"+x).classList.toggle("on",v===x);document.getElementById("nav-"+x).classList.toggle("on",v===x)});
-  if(v==="library")renderLibrary();if(v==="party")renderImposter();if(v==="discover"&&state.discoverFiltersDirty){state.discoverFiltersDirty=false;restartDiscover()}window.scrollTo(0,0)}
+  if(v==="library")renderLibrary();if(v==="party")renderPartyGame();if(v==="discover"&&state.discoverFiltersDirty){state.discoverFiltersDirty=false;restartDiscover()}window.scrollTo(0,0)}
 function setLibFilter(k){state.libFilter=k;renderLibrary()}
 function showSheet(id){document.getElementById("scrim").classList.add("show");document.getElementById(id).classList.add("show")}
 function closeSheets(){document.getElementById("scrim").classList.remove("show");document.querySelectorAll(".sheet").forEach(s=>s.classList.remove("show"))}
@@ -1008,6 +1017,7 @@ async function rollSpin(){
   }catch(e){}
   initExtras();
   initWallpapers();
+  initCharades();
   if(Object.values(state.shelves).some(shelf=>shelf.status==="played"))state.vibe="foryou";
   document.getElementById("q").addEventListener("input",e=>{state.q=e.target.value;debouncedLoad()});
   document.getElementById("vibeq").addEventListener("input",e=>{state.mood=e.target.value;renderVibes();debouncedLoad()});

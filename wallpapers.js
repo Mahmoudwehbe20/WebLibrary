@@ -292,7 +292,7 @@ function requestWallpaperFrames() {
   wallpaperFrame=0;
   wallpaperLastDraw=0;
   const speed=wallpaperMotion.matches?0:WALLPAPER_SPEEDS[wallpaperPrefs.motion];
-  if(!wallpaperContext||!speed||document.hidden||wallpaperScene.style==="plain")return;
+  if(!wallpaperContext||!speed||document.hidden||document.body.classList.contains("charades-active")||wallpaperScene.style==="plain")return;
   const frame=timestamp=>{
     if(timestamp-wallpaperLastDraw>=32) {
       wallpaperTime+=wallpaperLastDraw?Math.min(.09,(timestamp-wallpaperLastDraw)/1000)*speed:0;

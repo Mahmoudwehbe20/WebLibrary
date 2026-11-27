@@ -54,7 +54,7 @@ const SPECTRUM_BUILTINS = [
 ].map(pair=>pair.split("|"));
 
 const spectrumSettings = { mode:"coop", rounds:6, deck:"mix", sound:true, names:["Team A","Team B"], group:"Group" };
-const SPECTRUM_SCORES = { team:[4,3,2], coop:[3,3,2] };
+const SPECTRUM_SCORES = [4,3,2];
 const SPECTRUM_WEDGES = [-12.5,-7.5,-2.5,2.5,7.5,12.5];
 let spectrumRound = null;
 let spectrumCustom = [];
@@ -64,8 +64,8 @@ let spectrumDrag = null;
 let spectrumNotice = "";
 let spectrumRecordsReady = false;
 
-function spectrumPoints(distance, mode) {
-  const points=SPECTRUM_SCORES[mode];
+function spectrumPoints(distance) {
+  const points=SPECTRUM_SCORES;
   return distance<=2.5+1e-8?points[0]:distance<=7.5+1e-8?points[1]:distance<=12.5+1e-8?points[2]:0;
 }
 function spectrumRandomCenter(){
@@ -88,7 +88,7 @@ function spectrumDial(round){
   const covered=!visible;
   const target=round.target;
   const needle=round.phase==="clue"?target:round.guess;
-  const points=round.mode==="team"?[2,3,4,3,2]:[2,3,3,3,2];
+  const points=[2,3,4,3,2];
   const zones=visible?points.map((score,index)=>{
     const [x,y]=spectrumPoint(target+(SPECTRUM_WEDGES[index]+SPECTRUM_WEDGES[index+1])/2,125);
     return `<path class="spectrum-zone zone-${index}" d="${spectrumWedge(target+SPECTRUM_WEDGES[index],target+SPECTRUM_WEDGES[index+1],146)}"/><text class="spectrum-zone-score" x="${x}" y="${y}">${score}</text>`;
@@ -191,17 +191,20 @@ function revealSpectrum(side=null){
   if(!round||!(round.mode==="team"?round.phase==="side":round.phase==="guess"))return;
   const active=round.teams[round.active],other=round.teams[1-round.active];
   const distance=Math.abs(round.target-round.guess),perfect=distance<=2.5+1e-8;
-  const points=spectrumPoints(distance,round.mode);
+  const points=spectrumPoints(distance);
   const otherPoints=other&&!perfect&&((round.target<round.guess&&side==="left")||(round.target>round.guess&&side==="right"))?1:0;
   active.points+=points;active.streak=perfect?active.streak+1:0;active.best=Math.max(active.best,active.streak);
   if(other)other.points+=otherPoints;
-  round.result={points,otherPoints,distance,perfect,extraTurn:Boolean(other&&perfect&&active.points<other.points)};
+  round.result={points,otherPoints,distance,perfect,extraTurn:Boolean(other&&!round.tournamentMatch&&perfect&&active.points<other.points)};
   round.phase="reveal";spectrumCue(perfect?"perfect":"reveal");renderSpectrum(true);
 }
 function nextSpectrum(){
   const round=spectrumRound;
   if(round?.phase!=="reveal")return;
-  if(round.rounds&&round.turn>=round.rounds){finishSpectrum();return;}
+  if(round.rounds&&round.turn>=round.rounds){
+    if(round.tournamentMatch&&round.teams[0].points===round.teams[1].points)round.rounds+=2;
+    else{finishSpectrum();return;}
+  }
   if(round.mode==="team"&&!round.result.extraTurn)round.active=1-round.active;
   round.turn++;round.phase="spin";round.guess=50;round.target=null;round.result=null;
   advanceSpectrumCard(round);
@@ -211,6 +214,7 @@ function spectrumRecordKey(round){return `${round.mode}:${round.rounds||"unlimit
 function finishSpectrum(){
   const round=spectrumRound;
   if(round?.phase!=="reveal")return;
+  if(round.tournamentMatch){finishSpectrumTournamentMatch(round);return;}
   const key=spectrumRecordKey(round),record=spectrumTrophies[key]||{};
   for(const team of round.teams){
     if(!record.score||team.points>record.score.value)record.score={name:team.name,value:team.points};
@@ -223,7 +227,7 @@ function finishSpectrum(){
 function spectrumRules(mode){
   return `<details class="fold spectrum-rules"><summary>Rules & scoring</summary>
     <p>Give the phone to a clue giver. They spin to see the target, then give one clue aloud that fits somewhere between the two ends. No numbers or words printed on the scale. Tap <b>Cover & pass</b>. The clue giver stays quiet while everyone else sets the arrow.</p>
-    <p>The colored bands score <b>${mode==="team"?"2 / 3 / 4 / 3 / 2":"2 / 3 / 3 / 3 / 2"}</b> from left to right. Outside the bands is 0. On a boundary, take the higher score. A hit in the gold center counts toward the team's perfect streak.</p>
+    <p>The colored bands score <b>2 / 3 / 4 / 3 / 2</b> from left to right. Outside the bands is 0. On a boundary, take the higher score. A hit in the gold center counts toward the team's perfect streak.</p>
     <p>${mode==="team"?"After locking the arrow, the other team can guess whether the target’s center is left or right. A correct side earns 1 point unless the arrow hit gold. Teams alternate, except a team that hits gold while still behind takes the next turn.":"Everyone shares one score. Rotate clue givers after each turn. The selected round count stays fixed, so center hits build your streak."}</p>
     <p>Trophies record the highest score and longest perfect streak separately for each mode and round setting on this device.</p>
   </details>`;
@@ -239,6 +243,7 @@ function renderSpectrumSetup(){
   const key=spectrumRecordKey(spectrumSettings);
   return `<div class="party-card spectrum-card">
     <div class="spectrum-head"><div><h2>Spectrum</h2><p>Pick a side, give a clue, and find the hidden spot.</p></div><button type="button" class="chip" data-spectrum="sound" aria-pressed="${spectrumSettings.sound}">Sound ${spectrumSettings.sound?"on":"off"}</button></div>
+    <button type="button" class="chip tournament-entry" data-tournament="open">${spectrumTournament?"View tournament":"Tournament mode"}</button>
     <form id="spectrum-form">
       <div class="spectrum-fields">
         <label>Mode<select name="mode"><option value="coop" ${mode==="coop"?"selected":""}>Co-op</option><option value="team" ${mode==="team"?"selected":""}>Two teams</option></select></label>
@@ -296,24 +301,28 @@ function renderSpectrumRound(round) {
     reveal:`<div class="spectrum-reveal-readout"><strong>+${result?.points||0} ${result?.points===1?"point":"points"}</strong>
       <span>${(result?.distance*1.8||0).toFixed(1)}° from the middle${other?` · ${esc(other.name)} +${result?.otherPoints||0}`:""}</span>
       ${result?.extraTurn?'<span>Perfect catch-up. Your team goes again.</span>':""}</div>
-      <button type="button" class="party-primary" data-spectrum="next">${round.rounds&&round.turn>=round.rounds?"See results":"Next round"}</button>
+      <button type="button" class="party-primary" data-spectrum="next">${round.rounds&&round.turn>=round.rounds?(round.tournamentMatch&&round.teams[0].points===round.teams[1].points?"Start tiebreaker":"See results"):"Next round"}</button>
       ${round.rounds?"":'<button type="button" class="chip spectrum-pass-side" data-spectrum="finish">Finish game</button>'}`
   };
   return `<div class="party-card spectrum-card" data-phase="${round.phase}">
-    <div class="spectrum-head"><div><p class="spectrum-round-label">Round ${round.turn}${round.rounds?" / "+round.rounds:""}</p><h2>${esc(heading)}</h2></div>
+    <div class="spectrum-head"><div><p class="spectrum-round-label">${round.tournamentMatch&&round.turn>round.regulation?"Tiebreaker · ":""}Round ${round.turn}${round.rounds?" / "+round.rounds:""}</p><h2>${esc(heading)}</h2></div>
     <button type="button" class="chip" data-spectrum="sound" aria-pressed="${spectrumSettings.sound}">Sound ${spectrumSettings.sound?"on":"off"}</button></div>
     ${scoreboard}
     <div class="spectrum-scale"><span>${esc(round.card[0])}</span><span>${esc(round.card[1])}</span></div>
     ${spectrumDial(round)}
     ${description?`<p class="spectrum-step">${esc(description)}</p>`:""}
-    ${action[round.phase]}${spectrumRules(round.mode)}
+    ${action[round.phase]}
+    ${round.tournamentMatch?'<button type="button" class="chip tournament-entry" data-tournament="bracket">View bracket</button>':spectrumRules(round.mode)}
   </div>`;
 }
 
 function renderSpectrum(focus=false){
   const root=document.getElementById("spectrum");
   if(!spectrumRecordsReady){root.textContent="Loading Spectrum…";return;}
-  root.innerHTML=spectrumRound?renderSpectrumRound(spectrumRound):renderSpectrumSetup();
+  root.innerHTML=spectrumTournamentPanel==="setup"?renderTournamentSetup():
+    spectrumTournamentPanel==="bracket"?renderTournamentBracket():
+    spectrumRound?renderSpectrumRound(spectrumRound):renderSpectrumSetup();
+  saveSpectrumTournament();
   if(focus) root.querySelector(".party-primary:not([disabled])")?.focus({preventScroll:true});
 }
 function setSpectrumGuess(value){
@@ -339,6 +348,7 @@ function saveSpectrumScales(){
 async function initSpectrum(){
   const root=document.getElementById("spectrum");
   root.addEventListener("submit",event=>{
+    if(!["spectrum-form","spectrum-custom-form"].includes(event.target.id))return;
     event.preventDefault();
     unlockSpectrumAudio();
     if(event.target.id==="spectrum-form"){startSpectrum();return;}
@@ -405,6 +415,7 @@ async function initSpectrum(){
     const parsed=JSON.parse(trophies);
     if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))spectrumTrophies=parsed;
   }catch{}
+  await initSpectrumTournament(root);
   spectrumRecordsReady=true;
   if(partyGame==="spectrum")renderSpectrum();
 }

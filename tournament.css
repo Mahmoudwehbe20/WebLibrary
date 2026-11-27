@@ -1,0 +1,51 @@
+.tournament-entry { margin-top: 11px; }
+#spectrum-form { margin-top: 11px; }
+#tournament-teams { min-height: 96px; }
+.tournament-card #tournament-form { margin-top: 12px; }
+.tournament-card .spectrum-fields { margin-top: 10px; }
+.tournament-tree-scroll {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #101b2b70;
+  max-height: min(62dvh, 480px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+}
+.tournament-tree-scroll:focus-visible { outline: 2px solid var(--sage); outline-offset: 2px; }
+.tournament-tree { width: var(--tree-width); height: var(--tree-height); position: relative; }
+.tournament-edges { position: absolute; inset: 0; fill: none; stroke: #7585a9; stroke-width: 1.5; }
+.tournament-edges .is-fed { stroke: #9ddaca; stroke-width: 2; }
+.tournament-stage-label {
+  position: absolute;
+  top: 4px;
+  width: 146px;
+  margin: 0;
+  color: #c6d6ea;
+  font: 700 12px var(--display);
+}
+.tournament-match {
+  position: absolute;
+  left: var(--match-x);
+  top: var(--match-y);
+  display: grid;
+  width: var(--match-width);
+  height: var(--match-height);
+  background: #1c293f;
+  border: 1px solid #586f91;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.tournament-match.is-next { border-color: #f4cf7a; }
+.tournament-match > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; padding: 4px 8px; color: #f5f8ff; }
+.tournament-match > div + div { border-top: 1px solid #8194b52d; }
+.tournament-match span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.tournament-match strong { font: 700 12px var(--mono); }
+.tournament-match .is-winner { background: #63b6a729; color: #b8f4dc; }
+.tournament-match .is-empty { color: #b5c6dd; font-style: italic; }
+.tournament-champion { display: grid; gap: 4px; padding: 10px 12px; margin-bottom: 12px; border: 1px solid #f4cf7a86; border-radius: 10px; background: #f4cf7a14; }
+.tournament-champion span { color: #f4cf7a; font: 650 12px var(--mono); }
+.tournament-champion strong { color: var(--text); font: 700 23px var(--display); overflow-wrap: anywhere; }
+.tournament-next-label { margin: 12px 0 0; }
+.tournament-card .tournament-next-label + .party-primary { margin-top: 8px; }
+.tournament-card .tournament-entry + .tournament-entry { margin-left: 5px; }

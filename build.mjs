@@ -1,7 +1,7 @@
 import { copyFile, cp, mkdir } from "node:fs/promises";
 
 await mkdir("dist", { recursive: true });
-for (const asset of ["index.html", "sw.js", "manifest.webmanifest"]) {
+for (const asset of ["index.html", "sw.js", "manifest.webmanifest", "extras.js", "extras.css"]) {
   await copyFile(asset, `dist/${asset}`);
 }
 await cp("icons", "dist/icons", { recursive: true });

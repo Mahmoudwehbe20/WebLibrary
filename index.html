@@ -189,8 +189,10 @@
   .swatch input[type=color]{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;padding:3px}
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<link rel="stylesheet" href="extras.css">
 </head>
 <body>
+<div id="wallpaper" data-scene="off" aria-hidden="true"></div>
 <div id="app">
   <header>
     <svg class="web" viewBox="0 0 200 120" preserveAspectRatio="xMaxYMin meet" aria-hidden="true">
@@ -207,6 +209,7 @@
     <div class="tabs">
       <button class="tab on" id="tab-discover" onclick="setView('discover')">Discover</button>
       <button class="tab" id="tab-spin" onclick="setView('spin')">Spin</button>
+      <button class="tab" id="tab-party" onclick="setView('party')">Party</button>
       <button class="tab" id="tab-library" onclick="setView('library')">Library <span class="count" id="libcount"></span></button>
     </div>
   </header>
@@ -244,6 +247,10 @@
     </div>
   </section>
 
+  <section id="view-party" style="display:none" aria-label="Party games">
+    <div id="imposter" class="imposter"></div>
+  </section>
+
   <section id="view-library" style="display:none">
     <div class="bar">
       <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9aa380" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
@@ -251,6 +258,7 @@
       <button class="filterbtn" id="filterbtn-lib" onclick="openFilters()"><span class="dot"></span>Filters</button>
     </div>
     <div class="bar" style="padding-top:2px"><div class="chips" id="shelffilter" style="gap:8px"></div></div>
+    <div class="bar library-tools"><button class="chip" type="button" onclick="openLibraryBackup()">Backup &amp; restore</button></div>
     <div class="grid" id="librarygrid"></div>
   </section>
 </div>
@@ -258,6 +266,7 @@
 <nav><div class="max">
   <button id="nav-discover" class="on" onclick="setView('discover')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>Discover</button>
   <button id="nav-spin" onclick="setView('spin')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>Spin</button>
+  <button id="nav-party" onclick="setView('party')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12c0-3 5-6 8-8 3 2 8 5 8 8s-5 6-8 8c-3-2-8-5-8-8Z"/><circle cx="12" cy="12" r="2"/></svg>Party</button>
   <button id="nav-library" onclick="setView('library')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h16M4 19h16"/></svg>Library</button>
 </div></nav>
 
@@ -274,14 +283,41 @@
 <div class="sheet" id="settingssheet"><div class="grab"></div>
   <div class="sheethead"><h2>Settings</h2><button class="close" onclick="closeSheets()">Close</button></div>
   <div class="sheetbody">
-    <div class="field"><label>Status</label><div class="status" id="connstatus" style="text-align:left;margin-top:0"></div></div>
+    <details class="fold" id="backup-section">
+      <summary>Library backup</summary>
+      <p class="help">Games, ratings, and notes save on this device. Save a backup to Files to keep a copy or move your library to another browser.</p>
+      <div class="control-pair">
+        <button type="button" class="chip" id="backup-export" onclick="exportLibrary()">Export backup</button>
+        <button type="button" class="chip" onclick="document.getElementById('backup-import').click()">Import backup</button>
+      </div>
+      <input type="file" id="backup-import" accept=".json,application/json" hidden>
+      <div class="local-status" id="backup-status" role="status"></div>
+    </details>
+    <details class="fold" id="wallpaper-section" open>
+      <summary>Wallpaper</summary>
+      <div class="wallpaper-modes" id="wallpaper-modes"></div>
+      <div class="wallpaper-controls">
+        <label>Accent<input id="wallpaper-tint" type="color" value="#8abbd4"></label>
+        <label>Dim<input id="wallpaper-dim" type="range" min="15" max="85" value="46"></label>
+        <label>Motion<select id="wallpaper-motion"><option value="still">Still</option><option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option></select></label>
+      </div>
+      <div class="control-pair"><button type="button" class="chip" onclick="document.getElementById('wallpaper-file').click()">Use a photo or video</button>
+      <button type="button" class="chip" id="wallpaper-remove" onclick="removeWallpaper()" hidden>Remove upload</button></div>
+      <input type="file" id="wallpaper-file" accept="image/*,video/*" hidden>
+      <div class="local-status" id="wallpaper-status" role="status"></div>
+    </details>
+    <details class="fold">
+      <summary>Catalog connection</summary>
+      <div class="field"><label>Status</label><div class="status" id="connstatus" style="text-align:left;margin-top:0"></div></div>
     <div class="field"><label>Custom data source (optional)</label>
       <input id="dsinput" placeholder="https://your-worker.workers.dev" autocomplete="off" spellcheck="false"></div>
     <div class="help">Leave blank to use the built-in catalog endpoint. Enter a URL to use a separate catalog Worker. The app uses its starter catalog if the endpoint is unavailable.</div>
     <button class="savebtn" onclick="saveSettings()">Save &amp; reload data</button>
-    <div class="status" id="dsstatus"></div>
-
-    <div class="field" style="margin-top:26px;border-top:1px solid var(--line);padding-top:18px"><label>Appearance — web emblem</label>
+      <div class="status" id="dsstatus"></div>
+    </details>
+    <details class="fold">
+      <summary>Theme and web emblem</summary>
+      <div class="field"><label>Web emblem</label>
       <div class="chips" id="motifchips"></div></div>
     <div class="field"><label>Theme preset</label><div class="chips" id="presetchips"></div></div>
     <div class="field"><label>Custom colors</label>
@@ -291,13 +327,21 @@
         <label class="swatch">Highlight<input type="color" id="c-highlight" oninput="setCustomColor('highlight',this.value)"></label>
       </div>
       <button class="clearbtn" style="margin-top:14px" onclick="saveCustomPreset()">Save these as a preset</button>
-    </div>
+      </div>
+    </details>
   </div></div>
 
+<script src="extras.js"></script>
 <script>
 const store={
-  async get(k){try{if(window.storage){const r=await window.storage.get(k);return r?r.value:null}return localStorage.getItem(k)}catch(e){return null}},
-  async set(k,v){try{if(window.storage){await window.storage.set(k,v)}else{localStorage.setItem(k,v)}}catch(e){}}
+  async get(k){
+    if(window.storage){try{const entry=await window.storage.get(k);if(entry?.value!=null)return entry.value}catch{}}
+    try{return localStorage.getItem(k)}catch{return null}
+  },
+  async set(k,v){
+    if(window.storage){try{await window.storage.set(k,v);return true}catch{}}
+    try{localStorage.setItem(k,v);return true}catch{return false}
+  }
 };
 
 const SAMPLE=[
@@ -375,7 +419,7 @@ const SHELVES={
 const DEF_FILTERS=()=>({minRating:0,minMc:0,minYear:1980,maxYear:2026,single:false,coop:false,multi:false,local:false,esrb:[],genres:[],platforms:[]});
 const state={view:"discover",q:"",libQ:"",dataSourceUrl:"",source:"sample",lastFetch:[],shelves:{},filters:DEF_FILTERS(),libFilter:"all",detailGame:null,familyKid:false,spinMode:"wife",familyPick:null,page:1,hasMore:false,loading:false,count:0,vibe:"trending",surpriseOffset:0,mood:"",spinMood:"",coverMode:"flagged",hiddenCovers:[],spinHistory:{wife:[],family:[]}};
 
-function fromRawg(x){return{id:x.id,name:x.name,year:x.released?+String(x.released).slice(0,4):null,rating:x.rating||0,metacritic:x.metacritic??null,
+function fromRawg(x){return{id:x.id,name:x.name,slug:x.slug,year:x.released?+String(x.released).slice(0,4):null,rating:x.rating||0,metacritic:x.metacritic??null,
   added:x.added||0,ratingsCount:x.ratings_count||0,
   genres:(x.genres||[]).map(z=>z.name),tags:(x.tags||[]).flatMap(z=>[z.name,z.slug]).filter(Boolean).map(z=>String(z).toLowerCase()),
   esrb:x.esrb_rating?shortEsrb(x.esrb_rating.name):null,platforms:(x.platforms||[]).map(p=>p.platform&&p.platform.name).filter(Boolean),players:x.players??null,image:x.background_image||null}}
@@ -794,7 +838,7 @@ function renderSpinCard(){
     <div class="famcard">
       <div class="famcover" style="background:${gradFor(g.name)}"><div class="ph">${esc(initials(g.name))}</div>${cov}</div>
       <div class="faminfo"><div class="famtitle">${esc(g.name)}</div>
-        <div class="dmeta">${g.rating?`★ ${g.rating.toFixed(1)}`:"Unrated"}${g.metacritic?`  ·  MC ${g.metacritic}`:""}  ·  ${g.year||"—"}${g.esrb?`  ·  <span class="esrb">${g.esrb}</span>`:""}${g.players?`  ·  ${g.players} players`:""}<br>${esc(g.genres.join(" · ")||"—")}<br>${esc(g.platforms.slice(0,4).join(" · ")||"")}</div>
+        <div class="dmeta">${g.rating?`★ ${g.rating.toFixed(1)}`:"Unrated"}${g.metacritic?`  ·  MC ${g.metacritic}`:""}  ·  ${g.year||"—"}${g.esrb?`  ·  <span class="esrb">${g.esrb}</span>`:""}${g.players?`  ·  ${esc(g.players)} players`:""}<br>${esc(g.genres.join(" · ")||"—")}<br>${esc(g.platforms.slice(0,4).join(" · ")||"")}</div>
         <div class="modes">${modePills(g)}</div>
         ${reason?`<div class="match-reason">${esc(reason)}</div>`:""}
         <div class="fambtns"><button class="again" onclick="rollSpin()">Roll again</button><button class="add" onclick="openDetail(${g.id})">Add to a shelf</button></div>
@@ -805,6 +849,7 @@ function openDetail(id){let game=(state.view==="spin"&&state.familyPick?.id===id
   if(!game)return;state.detailGame=game;renderDetail();showSheet("detailsheet");enrichImage(game)}
 function renderDetail(){
   const g=state.detailGame,sh=state.shelves[g.id];
+  const aboutOpen=document.getElementById("descwrap")?.open&&document.getElementById("descwrap")?.dataset.game===String(g.id);
   const modes=[isLocal(g)?"Local":null,isCoop(g)?"Co-op":null,isMulti(g)?"Multiplayer":null].filter(Boolean).join(" · ")||"Single-player";
   const seg=Object.entries(SHELVES).map(([k,v])=>{const on=sh&&sh.status===k;return `<button class="${on?"on":""}" style="${on?`background:${v.color}`:""}" onclick="setShelf(${g.id},'${k}')">${v.short}</button>`}).join("");
   const ur=sh&&sh.userRating||0;const stars=[1,2,3,4,5].map(n=>`<span class="${n<=ur?"on":""}" onclick="setUserRating(${g.id},${n})">★</span>`).join("");
@@ -812,41 +857,46 @@ function renderDetail(){
   document.getElementById("detailbody").innerHTML=`
     <div class="dhead"><div class="dcover" style="background:${gradFor(g.name)}"><div class="ph">${esc(initials(g.name))}</div>${cov}</div>
       <div style="flex:1;min-width:0"><div class="dtitle">${esc(g.name)}</div>
-        <div class="dmeta">${g.rating?`★ ${g.rating.toFixed(1)}`:"Unrated"}${g.metacritic?`  ·  Metacritic ${g.metacritic}`:""}${g.players?`  ·  ${g.players} players`:""}<br>${g.year||"—"}${g.esrb?`  ·  <span class="esrb">${g.esrb}</span>`:""}<br>${esc(g.genres.join(" · ")||"—")}<br>${modes}<br>${esc(g.platforms.join(" · ")||"")}</div></div></div>
-    <button type="button" class="clearbtn" onclick="toggleHiddenCover()">${state.hiddenCovers.includes(coverKey(g))?"Undo manual cover hide":"Always hide this cover"}</button>
+        <div class="dmeta">${g.rating?`★ ${g.rating.toFixed(1)}`:"Unrated"}${g.metacritic?`  ·  Metacritic ${g.metacritic}`:""}${g.players?`  ·  ${esc(g.players)} players`:""}<br>${g.year||"—"}${g.esrb?`  ·  <span class="esrb">${g.esrb}</span>`:""}<br>${esc(g.genres.join(" · ")||"—")}<br>${modes}<br>${esc(g.platforms.join(" · ")||"")}</div></div></div>
+    <div class="store-links" id="game-stores">${gameStoreLinks(g)}</div>
     <div class="fgroup"><div class="flabel">On your shelf</div><div class="seg">${seg}</div></div>
-    <div class="fgroup" id="descwrap" style="display:none"><div class="flabel">About</div><div class="dmeta" style="line-height:1.65" id="descbody"></div></div>
+    <details class="fold" id="descwrap" data-game="${g.id}" ${aboutOpen?"open":""}>
+      <summary>About this game</summary><p class="help" id="descbody">Loading game details…</p>
+    </details>
     ${sh?`<div class="fgroup"><div class="flabel">Your rating</div><div class="stars">${stars}</div></div>
-    <div class="fgroup"><div class="flabel">Notes</div><textarea placeholder="Thoughts, where you're up to, who you're playing with…" onchange="setNotes(${g.id},this.value)">${esc(sh.notes||"")}</textarea></div>
+    <div class="fgroup"><label class="flabel" for="game-notes">Notes</label><textarea id="game-notes" placeholder="Thoughts, where you're up to, who you're playing with…" oninput="setNotes(${g.id},this.value)">${esc(sh.notes||"")}</textarea><div id="notes-status" class="local-status" role="status"></div></div>
+    ${sh.importedNotes?.length?`<details class="fold"><summary>Notes from backup</summary>
+      ${sh.importedNotes.map(note=>`<p class="help">${esc(note)}</p>`).join("")}</details>`:""}
     <button class="removebtn" onclick="removeShelf(${g.id})">Remove from library</button>`:
-    `<div class="help" style="margin-top:18px">Pick a shelf above to start tracking — then add your own rating and notes.</div>`}`;
-  loadDescription(g);
+    `<div class="help" style="margin-top:18px">Pick a shelf above to add a rating or notes.</div>`}
+    <details class="fold"><summary>More options</summary>
+      <button type="button" class="chip" onclick="toggleHiddenCover()">${state.hiddenCovers.includes(coverKey(g))?"Undo manual cover hide":"Always hide this cover"}</button>
+    </details>`;
+  loadGameInfo(g);
 }
-async function fetchDescription(id){
-  if(id<0||state.source!=="live")return null;
-  try{
-    const u=new URL(endpointURL(),location.href);u.searchParams.set("game",id);
-    const r=await fetch(u.toString());if(!r.ok)return null;const d=await r.json();
-    let t=d.description_raw||d.description||"";t=String(t).replace(/<[^>]+>/g,"").replace(/\s+\n/g,"\n").trim();
-    return t?(t.length>1100?t.slice(0,1100).trim()+"…":t):null;
-  }catch(e){return null}
-}
-async function loadDescription(g){
-  const wrap=document.getElementById("descwrap"),body=document.getElementById("descbody");if(!wrap||!body)return;
-  if(g._desc){body.textContent=g._desc;wrap.style.display="";return}
-  if(g._desc===null)return;
-  const t=await fetchDescription(g.id);g._desc=t||null;
-  if(t&&state.detailGame&&state.detailGame.id===g.id){body.textContent=t;wrap.style.display=""}
-}
-
 async function setShelf(id,status){const g=state.detailGame||state.lastFetch.find(x=>x.id===id)||SAMPLE.find(x=>x.id===id);
-  const ex=state.shelves[id]||{};state.shelves[id]={status,userRating:ex.userRating||0,notes:ex.notes||"",addedAt:ex.addedAt||Date.now(),game:g};
+  const ex=state.shelves[id]||{};state.shelves[id]={...ex,status,userRating:ex.userRating||0,notes:ex.notes||"",addedAt:ex.addedAt||Date.now(),game:g};
   await persist();renderDetail();renderLibrary();refreshTaste()}
 async function setUserRating(id,n){if(!state.shelves[id])return;if(state.shelves[id].userRating===n)n=0;state.shelves[id].userRating=n;await persist();renderDetail();refreshTaste()}
-async function setNotes(id,v){if(!state.shelves[id])return;state.shelves[id].notes=v;await persist()}
+async function setNotes(id,v){
+  if(!state.shelves[id])return;
+  state.shelves[id].notes=v;
+  const saved=await persist();
+  const info=document.getElementById("notes-status");
+  if(info&&state.detailGame?.id===id&&state.shelves[id]?.notes===v){
+    info.textContent=saved?"Saved on this device":"Could not save. Export a backup from Library before closing.";
+  }
+}
 async function removeShelf(id){delete state.shelves[id];await persist();closeSheets();renderLibrary();refreshTaste()}
 function refreshTaste(){state.vibe==="foryou"?restartDiscover():renderResults()}
-async function persist(){await store.set("weblib:shelves",JSON.stringify(state.shelves))}
+let shelfWrites=Promise.resolve();
+async function persist(shelves=state.shelves){
+  const snapshot=JSON.stringify(shelves);
+  shelfWrites=shelfWrites.then(()=>store.set("weblib:shelves",snapshot));
+  const saved=await shelfWrites;
+  setLibrarySaveState(saved);
+  return saved;
+}
 
 function openFilters(){renderFilterBody();showSheet("filtersheet")}
 function renderFilterBody(){
@@ -889,17 +939,17 @@ function clearFilters(){state.filters=DEF_FILTERS();afterFilter()}
 function reflectFilterActive(){const f=state.filters;const on=f.minRating||f.minMc||f.minYear>1980||f.maxYear<2026||f.single||f.coop||f.multi||f.local||f.esrb.length||f.genres.length||f.platforms.length;
   ["filterbtn-discover","filterbtn-lib"].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.toggle("active",!!on)})}
 
-function openSettings(){document.getElementById("dsinput").value=state.dataSourceUrl;
+function openSettings(){hideImposterSecret();document.getElementById("dsinput").value=state.dataSourceUrl;
   document.getElementById("connstatus").innerHTML=state.source==="live"?'<span style="color:var(--sage)">● Live — full catalog connected</span>':'<span style="color:var(--honey)">● Starter set (offline / not yet deployed)</span>';
   document.getElementById("dsstatus").textContent="";renderAppearance();showSheet("settingssheet")}
 async function saveSettings(){state.dataSourceUrl=document.getElementById("dsinput").value.trim();await store.set("weblib:datasource",state.dataSourceUrl);
   const st=document.getElementById("dsstatus");st.textContent="Reloading…";await loadFirst();openSettings();
   st.textContent=state.source==="live"?"✓ Connected — full catalog loaded":"Using starter set — couldn't reach a live source"}
 
-function setView(v){state.view=v;
-  ["discover","spin","library"].forEach(x=>{document.getElementById("view-"+x).style.display=v===x?"":"none";
+function setView(v){if(state.view==="party"&&v!=="party")hideImposterSecret();state.view=v;
+  ["discover","spin","party","library"].forEach(x=>{document.getElementById("view-"+x).style.display=v===x?"":"none";
     document.getElementById("tab-"+x).classList.toggle("on",v===x);document.getElementById("nav-"+x).classList.toggle("on",v===x)});
-  if(v==="library")renderLibrary();if(v==="discover"&&state.discoverFiltersDirty){state.discoverFiltersDirty=false;restartDiscover()}window.scrollTo(0,0)}
+  if(v==="library")renderLibrary();if(v==="party")renderImposter();if(v==="discover"&&state.discoverFiltersDirty){state.discoverFiltersDirty=false;restartDiscover()}window.scrollTo(0,0)}
 function setLibFilter(k){state.libFilter=k;renderLibrary()}
 function showSheet(id){document.getElementById("scrim").classList.add("show");document.getElementById(id).classList.add("show")}
 function closeSheets(){document.getElementById("scrim").classList.remove("show");document.querySelectorAll(".sheet").forEach(s=>s.classList.remove("show"))}
@@ -1044,6 +1094,7 @@ async function rollSpin(){
     if(Array.isArray(hidden))state.hiddenCovers=hidden.filter(key=>typeof key==="string");
   }catch(e){}
   await loadTheme();
+  initExtras();
   if(Object.values(state.shelves).some(shelf=>shelf.status==="played"))state.vibe="foryou";
   document.getElementById("q").addEventListener("input",e=>{state.q=e.target.value;debouncedLoad()});
   document.getElementById("vibeq").addEventListener("input",e=>{state.mood=e.target.value;renderVibes();debouncedLoad()});

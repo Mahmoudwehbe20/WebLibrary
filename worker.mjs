@@ -3,6 +3,17 @@ const LIST_PARAMETERS = [
   "parent_platforms", "tags", "page", "page_size"
 ];
 
+async function fetchRawg(url) {
+  return fetch(url, {
+    redirect: "error",
+    signal: AbortSignal.timeout(8000),
+    cf: { cacheEverything: true, cacheTtlByStatus: { "200": 3600, "400-599": 0 } }
+  });
+}
+
+const catalogResponse = payload =>
+  Response.json(payload, { headers: { "Cache-Control": "public, max-age=300" } });
+
 export default {
   async fetch(request, env) {
     const incoming = new URL(request.url);
@@ -16,6 +27,7 @@ export default {
     if (game !== null && !/^\d{1,10}$/.test(game)) {
       return Response.json({ error: "Invalid game ID" }, { status: 400 });
     }
+
     const upstream = new URL(game ? `https://api.rawg.io/api/games/${game}` : "https://api.rawg.io/api/games");
     upstream.searchParams.set("key", env.RAWG_KEY);
     if (!game) {
@@ -28,17 +40,28 @@ export default {
     }
 
     try {
-      const response = await fetch(upstream, {
-        redirect: "error",
-        signal: AbortSignal.timeout(8000),
-        cf: { cacheEverything: true, cacheTtlByStatus: { "200": 3600, "400-599": 0 } }
-      });
+      if (game) {
+        const storesUrl = new URL(upstream);
+        storesUrl.pathname += "/stores";
+        const stores = fetchRawg(storesUrl).then(async response => {
+          if (!response.ok) return [];
+          const data = await response.json();
+          return (data.results || []).map(entry => entry.url).filter(url => typeof url === "string");
+        }).catch(() => []);
+        const details = await fetchRawg(upstream);
+        if (!details.ok) return Response.json({ error: "Catalog unavailable" }, { status: details.status });
+        const data = await details.json();
+        return catalogResponse({
+          description_raw: data.description_raw || "",
+          website: data.website || "",
+          store_urls: await stores
+        });
+      }
+
+      const response = await fetchRawg(upstream);
       if (!response.ok) return Response.json({ error: "Catalog unavailable" }, { status: response.status });
       const data = await response.json();
-      const payload = game
-        ? { description_raw: data.description_raw || "" }
-        : { count: data.count, next: Boolean(data.next), results: data.results };
-      return Response.json(payload, { headers: { "Cache-Control": "public, max-age=300" } });
+      return catalogResponse({ count: data.count, next: Boolean(data.next), results: data.results });
     } catch {
       return Response.json({ error: "Catalog unavailable" }, { status: 502 });
     }

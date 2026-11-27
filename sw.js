@@ -1,5 +1,5 @@
-const CACHE = "weblib-v2";
-const SHELL = ["./", "./manifest.webmanifest"];
+const CACHE = "weblib-v3";
+const SHELL = ["./", "./manifest.webmanifest", "./extras.js", "./extras.css"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -17,6 +17,11 @@ self.addEventListener("fetch", event => {
 
   if (event.request.mode === "navigate") {
     event.respondWith(fetch(event.request).catch(() => caches.match("./")));
+    return;
+  }
+
+  if (/\/extras\.(js|css)$/.test(url.pathname)) {
+    event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
     return;
   }
 

@@ -1,4 +1,4 @@
-const CACHE = "weblib-v3";
+const CACHE = "weblib-v4";
 const SHELL = ["./", "./manifest.webmanifest", "./extras.js", "./extras.css"];
 
 self.addEventListener("install", event => {

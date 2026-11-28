@@ -1,5 +1,5 @@
-const CACHE = "weblib-v13";
-const SHELL = ["./", "./manifest.webmanifest?version=6", "./extras.js?version=13", "./extras.css?version=5", "./wallpapers.js?version=5", "./charades.js?version=11", "./charades.css?version=8","./spectrum.js?version=10","./spectrum.css?version=10","./tournament.js?version=10","./tournament.css?version=10"];
+const CACHE = "weblib-v14";
+const SHELL = ["./", "./manifest.webmanifest?version=6", "./extras.js?version=13", "./extras.css?version=5", "./wallpapers.js?version=5", "./charades.js?version=14", "./charades.css?version=8","./spectrum.js?version=10","./spectrum.css?version=10","./tournament.js?version=10","./tournament.css?version=10","./truth-dare-decks.js?version=14","./truth-dare.js?version=14","./truth-dare.css?version=14"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -20,7 +20,7 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  if (/\/(?:extras\.(js|css)|wallpapers\.js|(?:charades|spectrum|tournament)\.(js|css)|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(?:extras\.(js|css)|wallpapers\.js|(?:charades|spectrum|tournament|truth-dare(?:-decks)?)\.(js|css)|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
     return;
   }

@@ -183,6 +183,7 @@
 <link rel="stylesheet" href="charades.css?version=8">
 <link rel="stylesheet" href="spectrum.css?version=10">
 <link rel="stylesheet" href="tournament.css?version=10">
+<link rel="stylesheet" href="truth-dare.css?version=14">
 </head>
 <body>
 <div id="wallpaper" data-scene="plain" aria-hidden="true"><canvas id="wallpaper-canvas"></canvas></div>
@@ -238,10 +239,12 @@
       <button type="button" class="chip" data-party-game="imposter" aria-pressed="true">Imposter</button>
       <button type="button" class="chip" data-party-game="charades" aria-pressed="false">Charades</button>
       <button type="button" class="chip" data-party-game="spectrum" aria-pressed="false">Spectrum</button>
+      <button type="button" class="chip" data-party-game="truth-dare" aria-pressed="false">Truth or Dare</button>
     </div>
     <div id="imposter" class="imposter"></div>
     <div id="charades-setup" class="imposter" hidden></div>
     <div id="spectrum" class="spectrum" hidden></div>
+    <div id="truth-dare" class="truth-dare" hidden></div>
   </section>
 
   <section id="view-library" style="display:none">
@@ -328,9 +331,11 @@
 
 <script src="extras.js?version=13"></script>
 <script src="wallpapers.js?version=5"></script>
-<script src="charades.js?version=11"></script>
+<script src="charades.js?version=14"></script>
 <script src="spectrum.js?version=10"></script>
 <script src="tournament.js?version=10"></script>
+<script src="truth-dare-decks.js?version=14"></script>
+<script src="truth-dare.js?version=14"></script>
 <script>
 const store={
   async get(k){
@@ -1025,6 +1030,7 @@ async function rollSpin(){
   initWallpapers();
   initCharades();
   initSpectrum();
+  initTruthDare();
   if(Object.values(state.shelves).some(shelf=>shelf.status==="played"))state.vibe="foryou";
   document.getElementById("q").addEventListener("input",e=>{state.q=e.target.value;debouncedLoad()});
   document.getElementById("vibeq").addEventListener("input",e=>{state.mood=e.target.value;renderVibes();debouncedLoad()});

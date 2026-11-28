@@ -1,0 +1,49 @@
+#view-party .party-picker { width:min(100% - 36px, 470px); }
+#view-party .party-picker .chip { min-width:0; padding-inline:5px; }
+@media (max-width:420px) { #view-party .party-picker { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+.truth-dare { width:min(100%,520px); padding:18px; margin-inline:auto; }
+.truth-dare[hidden] { display:none; }
+.truth-dare-card { background:linear-gradient(145deg,#8c81c91b,transparent 55%),var(--panel); }
+.truth-dare-card .spectrum-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.truth-dare-card .spectrum-fields select { min-width:0; }
+.truth-dare-adult { display:grid; gap:10px; margin:14px 0 0; font-size:14px; }
+.truth-dare-adult label { display:flex; align-items:center; gap:6px; }
+.truth-dare-adult input { accent-color:var(--sage); }
+.truth-dare-card details label { color:var(--muted); font-size:12px; }
+.truth-dare-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.truth-dare-head h2 { overflow-wrap:anywhere; }
+.truth-dare-head p { margin:0 0 5px; font:650 12px var(--display); }
+.truth-dare-head .chip { flex:none; font-size:12px; padding:6px 9px; }
+.truth-dare-card .truth-dare-pick { margin:6px 0 12px; }
+.truth-dare-piles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-bottom:10px; }
+.truth-dare-pile,.truth-dare-face {
+  --pile-paper:#243455;
+  --pile-light:#bfd1ff;
+  --pile-border:#718ec9;
+  --pile-bottom:#18273e;
+  border:1px solid var(--pile-border); border-radius:15px; color:#f5f8ff;
+  background:radial-gradient(ellipse at 55% 15%,var(--pile-paper),var(--pile-bottom) 72%);
+}
+.truth-dare-pile.is-dare,.truth-dare-face.is-dare {
+  --pile-paper:#5a342f; --pile-light:#ffc9b0; --pile-border:#b47765; --pile-bottom:#33212a;
+}
+.truth-dare-pile {
+  min-width:0; display:grid; justify-items:center; align-content:center; gap:7px; min-height:clamp(142px,43vw,205px);
+  box-shadow:0 5px 0 -2px var(--pile-paper),0 8px 0 -4px var(--pile-border),0 15px 18px #0004;
+  font:600 13px var(--display); padding:13px 6px; cursor:pointer; transition:transform .16s,box-shadow .16s;
+}
+.truth-dare-pile:active { transform:translateY(3px); box-shadow:0 4px 0 -2px var(--pile-border); }
+.truth-dare-pile strong { font-size:clamp(20px,5.8vw,27px); }
+.truth-dare-pile span:last-child { color:var(--pile-light); }
+.truth-dare-symbol {
+  border:1px solid var(--pile-border); display:grid; place-items:center; width:43px; height:43px; border-radius:14px;
+  color:var(--pile-light); background: #0a0c172f; font-size:26px;
+}
+.truth-dare-face { padding:14px 16px; min-height:172px; animation:truth-dare-turn .27s ease-out; }
+.truth-dare-face-label { display:flex; justify-content:space-between; gap:10px; color:var(--pile-light); font:650 12px var(--display); }
+.truth-dare-card .truth-dare-face p { color:#fff; margin:12px 0 8px; font:700 clamp(20px,6vw,28px)/1.22 var(--display); overflow-wrap:anywhere; }
+.truth-dare-face p:focus { outline:none; }
+.truth-dare-actions { display:grid; grid-template-columns:.9fr 1.1fr; gap:8px; margin-top:14px; }
+.truth-dare-actions .party-primary { margin-top:0; }
+@keyframes truth-dare-turn { from { opacity:.55; transform:perspective(480px) rotateY(-24deg) scale(.96); } to { opacity:1; transform:perspective(480px) rotateY(0) scale(1); } }

@@ -156,6 +156,8 @@ function renderPartyGame() {
   if (partyGame === "imposter") renderImposter();
   if (partyGame === "charades") renderCharadesSetup();
   if (partyGame === "spectrum") renderSpectrum();
+  document.getElementById("truth-dare").hidden = partyGame !== "truth-dare";
+  if (partyGame === "truth-dare") renderTruthDare();
 }
 
 function charadesDeckLabel(deck) {

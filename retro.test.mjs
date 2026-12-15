@@ -54,9 +54,12 @@ test("RetroAchievements credentials and read-only responses", async (t) => {
       }),
     );
   let status = 200;
-  t.mock.method(globalThis, "fetch", async (url) => {
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(options.redirect, "manual");
     assert.equal(url.host, "retroachievements.org");
     assert.equal(url.searchParams.get("y"), key);
+    if (status === 302)
+      return Response.redirect("https://other.example/", 302);
     if (status !== 200) return Response.json({ key }, { status });
     if (url.pathname.includes("GameList"))
       return Response.json([{ Title: "Example", ID: 42, NumAchievements: 2 }]);
@@ -97,6 +100,11 @@ test("RetroAchievements credentials and read-only responses", async (t) => {
     (await call({ action: "disconnect" }, cookie)).headers.get("Set-Cookie"),
     /Max-Age=0/,
   );
+  status = 302;
+  const redirected = await call(link);
+  assert.equal(redirected.status, 502);
+  assert.equal(redirected.headers.get("Set-Cookie"), null);
+  assert.ok(!(await redirected.text()).includes("other.example"));
   status = 401;
   const refused = await call(link);
   assert.equal(refused.headers.get("Set-Cookie"), null);

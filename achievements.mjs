@@ -62,7 +62,8 @@ export async function achievements(request) {
   url.search = new URLSearchParams(params);
   try {
     const res = await fetch(url, {
-      redirect: "error",
+      // Keep the API key on this host. Older Workers do not support redirect: "error".
+      redirect: "manual",
       cache: "no-store",
       signal: AbortSignal.timeout(15000),
       headers: {

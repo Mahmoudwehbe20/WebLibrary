@@ -183,23 +183,29 @@ const Retro = (() => {
     info.textContent = matching
       ? (receipt.ok ? "Installed. Reload RetroArch’s playlists to see the game." : (receipt.reason || "The PC couldn’t install the game."))
       : queued ? "Queued. Keep the PC companion running, then tap Refresh to check."
-      : "Choose an owned game from your PC inbox. This copies it into Web Library Games and adds a RetroArch playlist entry.";
+      : "Choose a game from your PC inbox or the Free Homebrew catalog. Publisher downloads go straight to your PC and are added to a RetroArch playlist.";
     const select = document.createElement("select");
     select.setAttribute("aria-label", "Game to install");
-    for (const row of inventory.ready) {
-      if (!Array.isArray(row) || !/^[a-f0-9]{64}$/.test(row[0])) continue;
-      const [id, system, file, core] = row;
-      const option = document.createElement("option");
-      option.value = id; option.disabled = !core;
-      option.textContent = system + " · " + file + (core ? "" : " (compatible core missing)");
-      select.append(option);
+    for (const [label, rows] of [["Free Homebrew · download to PC", inventory.publishers], ["My PC inbox", inventory.ready]]) {
+      if (!Array.isArray(rows) || !rows.length) continue;
+      const group = document.createElement("optgroup");
+      group.label = label;
+      for (const row of rows) {
+        if (!Array.isArray(row) || !/^[a-f0-9]{64}$/.test(row[0])) continue;
+        const [id, system, file, core] = row;
+        const option = document.createElement("option");
+        option.value = id; option.disabled = !core;
+        option.textContent = file + " · " + system + (core ? "" : " (compatible core missing)");
+        group.append(option);
+      }
+      if (group.children.length) select.append(group);
     }
     const button = document.createElement("button");
     button.textContent = "Install to RetroArch";
     const enabled = () => !queued && !!select.selectedOptions[0] && !select.selectedOptions[0].disabled;
     button.disabled = !enabled();
     select.onchange = () => { button.disabled = !enabled(); };
-    if (!select.options.length) info.textContent += " No supported files in the inbox yet.";
+    if (!select.options.length) info.textContent += " No games are available yet. Refresh after updating the PC companion.";
     button.onclick = async () => {
       button.disabled = select.disabled = true;
       try {

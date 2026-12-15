@@ -47,3 +47,14 @@ another game, change your original playlists or saves, install cores, launch
 software, upload ROMs, or fetch games from websites. Install requests contain
 only an encrypted inbox ID, expire after 10 minutes, and use one pending slot
 per paired PC. To disable installs, restart the companion without the flag.
+
+### Download Free Homebrew
+
+With installs enabled, the same picker includes a small Free Homebrew catalog
+from [Pin Eight](https://pineight.com/nes/) and
+[NovaSquirrel](https://github.com/NovaSquirrel/NovaTheSquirrel/releases).
+Select a title and tap **Install to RetroArch**. The companion downloads and
+checks the exact author-published release on the PC; no game archive or
+download URL travels through Web Library. If a publisher changes the file,
+the companion stops rather than accepting the changed download. This is a
+curated catalog, not a search or download feature for arbitrary ROM sites.

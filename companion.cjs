@@ -115,6 +115,26 @@ const importSystems = {
   N64: ["Nintendo - Nintendo 64", ["z64", "n64", "v64"], ["mupen64plus_next", "parallel_n64"]],
   Genesis: ["Sega - Mega Drive - Genesis", ["md", "gen", "smd"], ["genesis_plus_gx", "picodrive"]],
 };
+// Only publisher-released files with reviewed checksums can be downloaded.
+const published = [
+  {
+    title: "Thwaite", file: "Thwaite (Pin Eight).nes", source: "Pin Eight",
+    url: "https://pineight.com/nes/thwaite-0.03.zip", size: 128405,
+    sha: "a782f6f22bac791fd30eef16933ee59d61fb83b68e3247d87b1df603c894ecd9",
+    member: [18762, 14776, 24592, "3543ebf804f80abb19acfde4630a909a7485e2d69487900fd93b5698c412adc5"],
+  },
+  {
+    title: "Concentration Room", file: "Concentration Room (Pin Eight).nes", source: "Pin Eight",
+    url: "https://pineight.com/croom/ConcentrationRoom-0.02.zip", size: 100162,
+    sha: "0e9773924b5d8b53d727f3359b62f3730ec95f139d64242236cb9ec28f871566",
+    member: [67, 12285, 24592, "6a43202f8b7793f78832c47b67ca3aeb12165140a1e38f0a5043855b2e3d53cd"],
+  },
+  {
+    title: "Nova the Squirrel", file: "Nova the Squirrel (v1.0.6a).nes", source: "NovaSquirrel on GitHub",
+    url: "https://github.com/NovaSquirrel/NovaTheSquirrel/releases/download/v1.0.6a/nova.nes", size: 262160,
+    sha: "e4780e90b9d1587489bfb797d2ca395be21371ea9262fa9f87f99324ec6960ab",
+  },
+].map(game => ({ ...game, id: hash("publisher:NES:" + game.sha).toString("hex") }));
 const component = (name) => name.length > 0 && name.length <= 150 &&
   !/[\\/:*?"<>|\x00-\x1f]/.test(name) && !/[. ]$/.test(name) &&
   !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name);
@@ -144,15 +164,16 @@ function plainChild(parent, name, make = false) {
       (make ? !st.isDirectory() : !st.isFile())) throw Error("Only regular local files and folders are supported.");
   return dest;
 }
-function pendingImports(dirs) {
+function pendingImports(dirs, filename) {
   const result = [];
   for (const [system, [db, exts, cores]] of Object.entries(importSystems)) {
     const sourceDir = plainChild(dirs.inbox, system, true);
-    const core = cores.find((name) => {
-      try { return !!plainChild(dirs.cores, name + "_libretro.dll"); } catch { return false; }
-    });
+    const core = knownCore(dirs, system);
     for (const file of fs.readdirSync(sourceDir).sort()) {
-      if (result.length >= 100) return result;
+      if (filename ? filename !== file : result.length >= 100) {
+        if (filename) continue;
+        return result;
+      }
       if (!exts.includes(p.extname(file).slice(1).toLowerCase())) continue;
       try {
         const source = plainChild(sourceDir, file), st = fs.statSync(source);
@@ -165,8 +186,63 @@ function pendingImports(dirs) {
   }
   return result;
 }
-function importGame(dirs, jobId) {
-  const game = pendingImports(dirs).find(({ id }) => id === jobId);
+function knownCore(dirs, system) {
+  return importSystems[system][2].find((name) => {
+    try { return !!plainChild(dirs.cores, name + "_libretro.dll"); } catch { return false; }
+  });
+}
+async function downloadPublished(dirs, gameId, fetcher = fetch) {
+  const game = published.find(g => g.id === gameId);
+  if (!game) throw Error("This game isn’t in the approved download catalog.");
+  const core = knownCore(dirs, "NES");
+  if (!core) throw Error("Install a compatible NES core on the PC first.");
+  const get = url => fetcher(url, { redirect:"manual", signal:AbortSignal.timeout(20000) });
+  let res = await get(game.url);
+  if ([301,302,303,307,308].includes(res.status)) {
+    // GitHub releases use a signed asset host. No redirects from other sources.
+    const location = res.headers.get("location");
+    let next;
+    try { next = new URL(location); } catch { throw Error("The publisher’s download link changed."); }
+    if (!game.url.startsWith("https://github.com/") ||
+        next.origin !== "https://release-assets.githubusercontent.com" ||
+        next.username || next.password) throw Error("The publisher’s download link changed.");
+    await res.body?.cancel();
+    res = await get(next.href);
+  }
+  if (!res.ok || !res.body) throw Error("The publisher’s download is unavailable.");
+  const pieces = [];
+  let size = 0;
+  for await (const piece of res.body) {
+    size += piece.byteLength;
+    if (size > game.size) throw Error("The publisher file changed; nothing was installed.");
+    pieces.push(Buffer.from(piece));
+  }
+  let bytes = Buffer.concat(pieces);
+  if (size !== game.size || hash(bytes).toString("hex") !== game.sha)
+    throw Error("The publisher file changed; nothing was installed.");
+  if (game.member) {
+    // Exact byte offsets for the pinned archive; never extract paths or other files.
+    const [offset, compressed, size, sha] = game.member;
+    bytes = z.inflateRawSync(bytes.subarray(offset, offset + compressed), { maxOutputLength:size });
+    if (bytes.length !== size || hash(bytes).toString("hex") !== sha)
+      throw Error("The archived game file did not match its checksum.");
+  }
+  if (bytes.subarray(0,4).toString("hex") !== "4e45531a")
+    throw Error("The publisher file is not an NES game.");
+  const inbox = plainChild(dirs.inbox,"NES",true);
+  try { fs.writeFileSync(p.join(inbox,game.file),bytes,{flag:"wx"}); }
+  catch(e) {
+    if (e.code !== "EEXIST") throw e;
+    const old = plainChild(inbox,game.file);
+    if (fs.statSync(old).size !== bytes.length || !hash(fs.readFileSync(old)).equals(hash(bytes)))
+      throw Error("A different file with that name is already in your inbox.");
+  }
+  const match = pendingImports(dirs, game.file).find(g => g.system === "NES" && g.file === game.file);
+  if (!match) throw Error("The downloaded game was saved but could not be added to the playlist.");
+  importGame(dirs, match.id, game.file);
+}
+function importGame(dirs, jobId, filename) {
+  const game = pendingImports(dirs, filename).find(({ id }) => id === jobId);
   if (!game) throw Error("The game is no longer in the inbox. Refresh and try again.");
   if (!game.core) throw Error("Install a compatible RetroArch core on the PC first.");
   const source = plainChild(game.sourceDir, game.file);
@@ -236,7 +312,11 @@ async function run() {
           if (job && /^[a-f0-9]{64}$/.test(job.game) && /^[a-f0-9]{32}$/.test(job.id) &&
               Number.isSafeInteger(job.until) && job.until >= Date.now() && job.until <= Date.now() + 600000 &&
               job.id !== receipt?.id) {
-            try { importGame(dirs, job.game); receipt = {id:job.id, ok:true}; }
+            try {
+              if (published.some(g => g.id === job.game)) await downloadPublished(dirs, job.game);
+              else importGame(dirs, job.game);
+              receipt = {id:job.id, ok:true};
+            }
             catch (e) { console.error("Import failed:", e.message); receipt = {id:job.id, ok:false, reason:e.code ? "The PC could not read or write the selected file." : e.message}; }
           }
         }
@@ -244,6 +324,8 @@ async function run() {
       const data = scan(root);
       if (dirs) {
         data.ready = pendingImports(dirs).map(({id,system,file,core}) => [id,system,file,core || ""]);
+        const nesCore = knownCore(dirs, "NES");
+        data.publishers = published.map(({id,title,source}) => [id,"NES · " + source,title,nesCore || ""]);
         data.receipt = receipt;
       }
       const digest = hash(JSON.stringify(data)).toString("hex");
@@ -280,5 +362,5 @@ async function run() {
   }
   await tick();
 }
-module.exports = { scan, seal, importDirs, pendingImports, importGame, openInstall };
+module.exports = { scan, seal, importDirs, pendingImports, importGame, openInstall, downloadPublished, published };
 if (require.main === module) run();

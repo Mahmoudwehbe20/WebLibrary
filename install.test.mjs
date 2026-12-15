@@ -87,3 +87,21 @@ test("phone encrypts an inbox ID a paired PC can read, without sending a path", 
   assert.deepEqual(companion.openInstall(code,Buffer.from(request.opts.body)),{id:pending.id,game,until:pending.until});
   await assert.rejects(queueInstall(code,"C:/Windows/file"));
 });
+
+test("publisher downloads reject arbitrary IDs and changed files before writing", async (t) => {
+  const root = fs.mkdtempSync(p.join(os.tmpdir(),"weblib-publisher-"));
+  t.after(() => fs.rmSync(root,{recursive:true,force:true}));
+  for (const dir of ["cores","playlists"]) fs.mkdirSync(p.join(root,dir));
+  fs.writeFileSync(p.join(root,"retroarch.cfg"),"");
+  fs.writeFileSync(p.join(root,"cores","fceumm_libretro.dll"),"sample core");
+  const dirs = companion.importDirs(root), game = companion.published[0];
+  let count = 0;
+  const bad = async () => { count++; return new Response(Buffer.from("not a rom")); };
+  await assert.rejects(companion.downloadPublished(dirs,"https://example.test/game.nes",bad), /approved/);
+  assert.equal(count,0);
+  await assert.rejects(companion.downloadPublished(dirs,game.id,bad), /file changed/);
+  assert.equal(count,1);
+  assert.deepEqual(fs.readdirSync(dirs.inbox),[]);
+  await assert.rejects(companion.downloadPublished(dirs,game.id,async()=>Response.redirect("https://example.test/")),/link changed/);
+  assert.deepEqual(fs.readdirSync(dirs.playlists),[]);
+});

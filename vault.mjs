@@ -1,4 +1,4 @@
-// Only encrypted inventories and a hashed device identifier reach durable storage.
+// Only encrypted device inventories and short-lived install requests reach storage.
 export class Inventory {
   constructor(state) {
     this.db = state.storage;
@@ -8,6 +8,20 @@ export class Inventory {
       "Cache-Control": "private, no-store",
       "Content-Type": "application/octet-stream",
     };
+    if (new URL(req.url).searchParams.get("slot") === "install") {
+      if (req.method === "PUT") {
+        if (!(await this.db.get("inventory"))) return new Response(null, {status:404, headers});
+        const bytes = await req.arrayBuffer();
+        if (bytes.byteLength < 29 || bytes.byteLength > 4096)
+          return new Response(null, {status:413, headers});
+        await this.db.put("install", { bytes, expires: Date.now() + 600000 });
+        return new Response(null, {status:204, headers});
+      }
+      const slot = await this.db.get("install");
+      return slot && slot.expires >= Date.now()
+        ? new Response(slot.bytes, {headers})
+        : new Response(null, {status:404, headers});
+    }
     if (req.method === "PUT") {
       const data = await req.arrayBuffer();
       if (data.byteLength < 29 || data.byteLength > 1500000)
@@ -30,10 +44,12 @@ export async function sync(req, env) {
     !["GET", "PUT"].includes(req.method)
   )
     return new Response(null, { status: 403 });
+  const slot = new URL(req.url).searchParams.get("slot");
+  if (slot !== null && slot !== "install") return new Response(null, {status:400});
   if (
     req.method === "PUT" &&
     !(
-      Number(req.headers.get("content-length")) <= 1500000 &&
+      Number(req.headers.get("content-length")) <= (slot ? 4096 : 1500000) &&
       req.headers.has("content-length")
     )
   )

@@ -73,7 +73,7 @@ const Retro = (() => {
 <path d="M42 22v14m-7-7h14m109 58v12m-6-6h12" stroke="#f3e7c8" stroke-width="3"/></svg>`;
   let inventory,
     installed = new Set(),
-    lastPull = 0;
+    lastPull = 0, pendingInstall = null;
   const pairKey = "weblib:retro-pair";
   const titleKey = (s) =>
     clean(
@@ -132,6 +132,94 @@ const Retro = (() => {
       ),
     );
   }
+
+  async function queueInstall(code, game) {
+    if (!/^[a-f0-9]{24}$/.test(code) || !/^[a-f0-9]{64}$/.test(game))
+      throw Error("Refresh the paired PC and try again.");
+    const enc = new TextEncoder();
+    const digest = (label) => crypto.subtle.digest("SHA-256", enc.encode(label + ":" + code));
+    const hex = (bytes) => Array.from(bytes, (n) => n.toString(16).padStart(2, "0")).join("");
+    const id = hex(crypto.getRandomValues(new Uint8Array(16)));
+    const until = Date.now() + 600000;
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await crypto.subtle.importKey("raw", await digest("install"), "AES-GCM", false, ["encrypt"]);
+    const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name:"AES-GCM", iv }, key,
+      enc.encode(JSON.stringify({ id, game, until }))));
+    const body = new Uint8Array(iv.length + encrypted.length);
+    body.set(iv); body.set(encrypted, iv.length);
+    const res = await fetch("/api/inventory?slot=install", {
+      method:"PUT", headers:{ Authorization:"Bearer " + hex(new Uint8Array(await digest("auth"))) },
+      body, cache:"no-store", signal:AbortSignal.timeout(12000)
+    });
+    if (res.status !== 204) throw Error("Couldn’t queue the install. Try again.");
+    return {id, until, started:Date.now()};
+  }
+  function renderInstaller(panel, code) {
+    const block = document.createElement("section");
+    const heading = document.createElement("h3");
+    heading.textContent = "Install to RetroArch";
+    block.append(heading);
+    const info = document.createElement("p");
+    info.setAttribute("role", "status");
+    block.append(info);
+    if (!Array.isArray(inventory.ready)) {
+      info.textContent = "Enable installs in the PC companion to see supported games from your local inbox.";
+      panel.append(block); return;
+    }
+    const receipt = inventory.receipt;
+    const matching = pendingInstall && receipt?.id === pendingInstall.id;
+    if (matching) pendingInstall = null;
+    const queued = pendingInstall && pendingInstall.until >= Date.now();
+    function refreshWhileQueued() {
+      if (!pendingInstall || Date.now() - pendingInstall.started > 65000) return;
+      setTimeout(() => {
+        if (block.isConnected && pendingInstall) {
+          lastPull = 0;
+          pc();
+        }
+      }, 6500);
+    }
+    if (!queued) pendingInstall = null;
+    info.textContent = matching
+      ? (receipt.ok ? "Installed. Reload RetroArch’s playlists to see the game." : (receipt.reason || "The PC couldn’t install the game."))
+      : queued ? "Queued. Keep the PC companion running, then tap Refresh to check."
+      : "Choose an owned game from your PC inbox. This copies it into Web Library Games and adds a RetroArch playlist entry.";
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", "Game to install");
+    for (const row of inventory.ready) {
+      if (!Array.isArray(row) || !/^[a-f0-9]{64}$/.test(row[0])) continue;
+      const [id, system, file, core] = row;
+      const option = document.createElement("option");
+      option.value = id; option.disabled = !core;
+      option.textContent = system + " · " + file + (core ? "" : " (compatible core missing)");
+      select.append(option);
+    }
+    const button = document.createElement("button");
+    button.textContent = "Install to RetroArch";
+    const enabled = () => !queued && !!select.selectedOptions[0] && !select.selectedOptions[0].disabled;
+    button.disabled = !enabled();
+    select.onchange = () => { button.disabled = !enabled(); };
+    if (!select.options.length) info.textContent += " No supported files in the inbox yet.";
+    button.onclick = async () => {
+      button.disabled = select.disabled = true;
+      try {
+        pendingInstall = await queueInstall(code, select.value);
+        if (block.isConnected) {
+          info.textContent = "Queued. Keep the PC companion running. Checking for an update…";
+          refreshWhileQueued();
+        }
+      } catch (e) {
+        if (block.isConnected) {
+          info.textContent = e.message;
+          select.disabled = false;
+          button.disabled = !enabled();
+        }
+      }
+    };
+    block.append(select, button); panel.append(block);
+    if (queued) refreshWhileQueued();
+  }
+
   async function pc() {
     const box = $("retro-content");
     box.innerHTML =
@@ -177,6 +265,7 @@ const Retro = (() => {
     actions.lastChild.onclick = async () => {
       await store.set(pairKey, "");
       inventory = null;
+      pendingInstall = null;
       installed.clear();
       lastPull = 0;
       pc();
@@ -191,6 +280,7 @@ const Retro = (() => {
     );
     const field = panel.querySelector("input"),
       select = panel.querySelector("select");
+    renderInstaller(panel, code);
     let count = 60;
     function paint() {
       const found = games.filter(

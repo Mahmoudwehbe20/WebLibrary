@@ -24,3 +24,26 @@ The metadata in systems.json, catalog.json.gz and the generated retro JSON files
 RetroAchievements uses the [official Web API](https://api-docs.retroachievements.org/). The Worker accepts same-origin JSON POST requests only. A successful connection sets a Secure, HttpOnly, SameSite=Strict cookie scoped to /api/achievements. Remembering the connection is optional. Disconnect clears the cookie. No passwords, server database, or shared API key are needed. Do not log cookies, POST bodies or upstream API URLs. Only public set lists are cached for 24 hours. Progress comes from the RA account, never from local save states.
 
 UI review informed by [Unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky, CC BY 4.0.
+
+## Install owned games from your phone into RetroArch (Windows)
+
+Run the latest `companion.cjs` with Node.js 20 or later on your PC:
+
+```powershell
+node .\companion.cjs "C:\path\to\RetroArch" --enable-install
+```
+
+Use the RetroArch folder containing `retroarch.cfg`. Leave the companion running.
+It creates `WebLibrary Inbox` with NES, SNES, GB, GBC, GBA, N64, and Genesis
+folders. Put your own uncompressed, single-file game backups in the matching
+folder. Install a compatible core in RetroArch first. In Web Library open
+**Retro → Installed**, pair using the private code from the PC, pick a game
+under **Install to RetroArch**, and tap **Install to RetroArch**. Tap **Refresh**
+after about 20 seconds. Reload RetroArch's menus to see the **Web Library**
+system playlist.
+
+This copies the selected file into `WebLibrary Games`. It does not overwrite
+another game, change your original playlists or saves, install cores, launch
+software, upload ROMs, or fetch games from websites. Install requests contain
+only an encrypted inbox ID, expire after 10 minutes, and use one pending slot
+per paired PC. To disable installs, restart the companion without the flag.

@@ -32,7 +32,8 @@ export class Inventory {
           return row && row.expires > now ? message(row) : no(404);
         }
         const bytes = await req.arrayBuffer();
-        if (bytes.byteLength < 29 || bytes.byteLength > 4096) return no(413);
+        const max = url.searchParams.get('bulk') === '1' ? 110000 : 4096;
+        if (bytes.byteLength < 29 || bytes.byteLength > max) return no(413);
         return await this.db.transaction(async tx => {
           const online=await tx.get("pc-online");
           if (!online || online.expires <= now) return no(404);
@@ -106,7 +107,9 @@ export async function sync(req, env) {
   const idField = params.get("id");
   if ((slot === "pc-reply" || (slot==="pc-request" && req.method==="PUT")) && !/^[a-f0-9]{32}$/.test(idField || "")) return new Response(null,{status:400});
   if (slot?.startsWith("pc-") && (req.headers.get("Origin") || new URL(req.url).origin) !== new URL(req.url).origin) return new Response(null,{status:403});
-  const maxBytes = slot === "pc-reply" ? 115000 : slot === "pc-online" ? 2048 : slot ? 4096 : 1500000;
+  const bulk = params.get("bulk");
+  if (bulk !== null && !(slot === "pc-request" && req.method === "PUT" && bulk === "1")) return new Response(null,{status:400});
+  const maxBytes = bulk === "1" ? 110000 : slot === "pc-reply" ? 115000 : slot === "pc-online" ? 2048 : slot ? 4096 : 1500000;
   if (
     req.method === "PUT" &&
     !(

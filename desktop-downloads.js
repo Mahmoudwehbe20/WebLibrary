@@ -32,7 +32,7 @@
     return JSON.parse(decoder.decode(await crypto.subtle.decrypt(meta(role,id,bytes.slice(0,12)),cx.key,bytes.slice(12))));
   }
   async function relay(cx,slot,id,body){
-    const url=new URL("/api/inventory",location.origin);url.searchParams.set("slot",slot);if(id)url.searchParams.set("id",id);
+    const url=new URL("/api/inventory",location.origin);url.searchParams.set("slot",slot);if(id)url.searchParams.set("id",id);if(slot==="pc-request"&&body?.byteLength>4096)url.searchParams.set("bulk","1");
     return fetch(url,{method:body?"PUT":"GET",body,headers:{Authorization:cx.auth},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(11000)});
   }
   async function send(command){
@@ -46,7 +46,7 @@
       await wait(1100);
     }
     while(Date.now()<deadline){
-      await wait(1100);
+      await wait(command.action.startsWith("upload-")?440:1100);
       const r=await relay(cx,"pc-reply",id);
       if(r.status===404)continue;
       if(!r.ok)throw Error("Couldn’t read the PC response.");
@@ -201,6 +201,67 @@
     }while(offset!==null);
     table=merged;return table;
   }
+  let uploading=false,uploadCanceled=false;
+  function encodeChunk(bytes){
+    let s="";
+    for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    return btoa(s);
+  }
+  async function waitForImport(){
+    for(let i=0;i<14;i++){
+      const state=await call({action:"inbox-status",offset:inboxOffset});
+      if(!state.running)return state;
+      await wait(1100);
+    }
+    throw Error("The PC is still indexing the last file. Check Add Torrents shortly.");
+  }
+  async function uploadFiles(){
+    if(uploading)return;
+    const input=$("wl-inbox-files"), label=$("wl-inbox-upload-status"),bar=$("wl-inbox-upload-progress");
+    const selected=[...input.files];
+    if(!selected.length||selected.length>8){label.textContent="Choose one to eight .torrent files.";return;}
+    if(selected.some(f=>!f.name.toLowerCase().endsWith(".torrent")||f.name.length>200||f.size<20||f.size>32*1024*1024)){
+      label.textContent="Choose .torrent metadata files only, up to 32 MiB each.";return;
+    }
+    uploading=true;uploadCanceled=false;
+    $("wl-inbox-upload").disabled=true;$("wl-inbox-upload-stop").hidden=false;input.disabled=true;bar.hidden=false;
+    let upload=null,completed=0;
+    try{
+      for(const f of selected){
+        if(uploadCanceled)break;
+        upload=hex(crypto.getRandomValues(new Uint8Array(16)));
+        label.textContent="Checking "+f.name+"…";
+        const body=new Uint8Array(await f.arrayBuffer());
+        const fingerprint=hex(new Uint8Array(await crypto.subtle.digest("SHA-256",body)));
+        if(uploadCanceled)break;
+        let begin=await call({action:"upload-begin",upload,name:f.name,size:f.size,sha:fingerprint});
+        let offset=begin.received;
+        if(!Number.isInteger(offset)||offset<0||offset>f.size)throw Error("Invalid upload progress from the PC.");
+        bar.max=f.size;bar.value=offset;
+        while(offset<f.size&&!uploadCanceled){
+          const end=Math.min(offset+72*1024,f.size),chunk=encodeChunk(body.subarray(offset,end));
+          const reply=await call({action:"upload-chunk",upload,offset,chunk});
+          if(!Number.isInteger(reply.received)||reply.received<end||reply.received>f.size)throw Error("The PC did not acknowledge this file chunk.");
+          offset=reply.received;bar.value=offset;
+          label.textContent="Sending "+f.name+" · "+bytes(offset)+" / "+bytes(f.size);
+        }
+        if(uploadCanceled)break;
+        label.textContent="Indexing "+f.name+" on your PC…";
+        await call({action:"upload-finish",upload});
+        upload=null;table=null;
+        const result=await waitForImport();
+        if(result.message!=="Uploaded torrent indexed. No games were queued.")throw Error(result.message);
+        completed++;drawInbox(result);
+      }
+      label.textContent=uploadCanceled?"Upload stopped. "+completed+" already indexed.":completed+" torrent "+(completed===1?"file":"files")+" indexed. No games were queued.";
+    }catch(e){label.textContent=e.message;}
+    finally{
+      if(upload)try{await call({action:"upload-abort",upload});}catch{}
+      uploading=false;
+      bar.hidden=true;$("wl-inbox-upload").disabled=false;$("wl-inbox-upload-stop").hidden=true;input.disabled=false;input.value="";
+      refreshInbox();
+    }
+  }
   let inbox=null,inboxTick=0,inboxOffset=0,inboxBusy=false,inboxChanged=false;
   const approvedTrackers=new Set(["udp://tracker.opentrackr.org:1337/announce","udp://open.stealth.si:80/announce","udp://tracker.torrent.eu.org:451/announce"]);
   function normalizeMagnets(value){
@@ -257,7 +318,7 @@
     }
   }
   async function refreshInbox(){
-    if(inboxBusy||!inbox?.open)return;
+    if(inboxBusy||uploading||!inbox?.open)return;
     inboxBusy=true;
     try{
       const data=await call({action:"inbox-status",offset:inboxOffset});
@@ -276,8 +337,10 @@
     if(!stored()){pair(showInbox);return;}
     if(!inbox){
       inbox=document.createElement("dialog");inbox.id="wl-inbox-screen";inbox.setAttribute("aria-labelledby","wl-inbox-heading");document.body.append(inbox);
-      inbox.innerHTML='<div class="wl-q-inner"><div class="wl-q-title"><h2 id="wl-inbox-heading">Add Torrents</h2><button type="button" id="wl-inbox-back" class="wl-q-button">Back</button></div><p class="wl-q-help">Import file lists, not payloads. Games only start downloading after you choose a version.</p><h3>From your PC</h3><p class="wl-q-help">Drop .torrent files into <strong>Torrent Inbox</strong>, then scan.</p><p id="wl-inbox-path" class="wl-q-help"></p><div class="wl-q-controls"><button id="wl-inbox-scan" class="wl-q-button" type="button">Scan PC inbox</button><button id="wl-inbox-copy" class="wl-q-button" type="button">Copy folder path</button></div><h3>Magnet links</h3><label for="wl-inbox-magnets">Up to eight links, one per line</label><textarea id="wl-inbox-magnets" rows="3" maxlength="24000" spellcheck="false"></textarea><button id="wl-inbox-add" class="wl-q-button" type="button">Read magnet file lists</button><p id="wl-inbox-message" class="wl-q-help" role="status"></p><p id="wl-inbox-summary" class="wl-q-help"></p><ul id="wl-inbox-reports" class="wl-q-help"></ul><h3>Review matches</h3><div id="wl-inbox-review"></div><div class="wl-q-controls"><button id="wl-inbox-prev" class="wl-q-button" type="button">Previous</button><button id="wl-inbox-next" class="wl-q-button" type="button">Next</button></div></div>';
-      $("wl-inbox-back").onclick=()=>{inbox.close();show();};
+      inbox.innerHTML='<div class="wl-q-inner"><div class="wl-q-title"><h2 id="wl-inbox-heading">Add Torrents</h2><button type="button" id="wl-inbox-back" class="wl-q-button">Back</button></div><p class="wl-q-help">Import file lists, not payloads. Games only start downloading after you choose a version.</p><h3>Upload torrent files</h3><label for="wl-inbox-files">Choose .torrent files from this device</label><input id="wl-inbox-files" type="file" multiple><div class="wl-q-controls"><button id="wl-inbox-upload" class="wl-q-button" type="button">Upload files</button><button id="wl-inbox-upload-stop" class="wl-q-button" type="button" hidden>Stop upload</button></div><progress id="wl-inbox-upload-progress" aria-label="Torrent metadata upload progress" hidden></progress><p id="wl-inbox-upload-status" class="wl-q-help" role="status">Up to eight files, 32 MiB each. Keep this page open while they upload.</p><h3>From your PC</h3><p class="wl-q-help">Drop .torrent files into <strong>Torrent Inbox</strong>, then scan.</p><p id="wl-inbox-path" class="wl-q-help"></p><div class="wl-q-controls"><button id="wl-inbox-scan" class="wl-q-button" type="button">Scan PC inbox</button><button id="wl-inbox-copy" class="wl-q-button" type="button">Copy folder path</button></div><h3>Magnet links</h3><label for="wl-inbox-magnets">Up to eight links, one per line</label><textarea id="wl-inbox-magnets" rows="3" maxlength="24000" spellcheck="false"></textarea><button id="wl-inbox-add" class="wl-q-button" type="button">Read magnet file lists</button><p id="wl-inbox-message" class="wl-q-help" role="status"></p><p id="wl-inbox-summary" class="wl-q-help"></p><ul id="wl-inbox-reports" class="wl-q-help"></ul><h3>Review matches</h3><div id="wl-inbox-review"></div><div class="wl-q-controls"><button id="wl-inbox-prev" class="wl-q-button" type="button">Previous</button><button id="wl-inbox-next" class="wl-q-button" type="button">Next</button></div></div>';
+      $("wl-inbox-back").onclick=()=>{if(uploading&&!confirm("Stop the current upload and go back?"))return;if(uploading)uploadCanceled=true;inbox.close();show();};
+      $("wl-inbox-upload").onclick=uploadFiles;
+      $("wl-inbox-upload-stop").onclick=()=>{uploadCanceled=true;};
       $("wl-inbox-scan").onclick=()=>inboxAction({action:"inbox-scan"});
       $("wl-inbox-copy").onclick=async()=>{try{await navigator.clipboard.writeText($("wl-inbox-path").textContent);$("wl-inbox-message").textContent="Folder path copied.";}catch{$("wl-inbox-message").textContent="Select and copy the path shown above.";}}; 
       $("wl-inbox-add").onclick=()=>{

@@ -46,3 +46,5 @@
 #wl-inbox-screen textarea{display:block;width:100%;box-sizing:border-box;margin:.45rem 0}
 #wl-inbox-screen button{white-space:normal;overflow-wrap:anywhere}
 .wl-inbox-files{flex-basis:100%;overflow-wrap:anywhere}.wl-inbox-files:empty{display:none}
+
+#wl-inbox-files{display:block;margin-top:.45rem;width:100%;box-sizing:border-box}#wl-inbox-upload-progress:not([hidden]){display:block;width:100%;accent-color:var(--sage)}

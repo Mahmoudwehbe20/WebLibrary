@@ -51,6 +51,14 @@ function validate(command){
  if(action==='inbox-search'&&exact(['action','title'])&&typeof command.title==='string'&&command.title.length<=100)
   return {url:'/preview/inbox-search?title='+encodeURIComponent(command.title)};
  if(action==='inbox-scan'&&exact(['action']))return {url:'/preview/inbox',payload:command};
+ if(typeof action==='string'&&action.startsWith('upload-')&&typeof command.upload==='string'&&/^[a-f0-9]{32}$/.test(command.upload)){
+  if(action==='upload-begin'&&exact(['action','upload','name','size','sha'])&&typeof command.name==='string'&&/^[^\\/:*?"<>|\x00-\x1f]{1,192}\.torrent$/i.test(command.name)&&Number.isInteger(command.size)&&command.size>=20&&command.size<=32*1024*1024&&typeof command.sha==='string'&&/^[a-f0-9]{64}$/.test(command.sha))
+   return {url:'/preview/inbox',payload:command};
+  if(action==='upload-chunk'&&exact(['action','upload','offset','chunk'])&&Number.isInteger(command.offset)&&command.offset>=0&&command.offset<32*1024*1024&&typeof command.chunk==='string'&&command.chunk.length<=98304&&/^[A-Za-z0-9+/]+={0,2}$/.test(command.chunk))
+   return {url:'/preview/inbox',payload:command};
+  if((action==='upload-finish'||action==='upload-abort')&&exact(['action','upload']))
+   return {url:'/preview/inbox',payload:command};
+ }
  if(action==='inbox-magnets'&&exact(['action','magnets'])&&Array.isArray(command.magnets)&&command.magnets.length>=1&&command.magnets.length<=8
     &&command.magnets.every(s=>typeof s==='string'&&s.length<=300&&s.startsWith('magnet:?xt=urn%3Abtih%3A')))
   return {url:'/preview/inbox',payload:command};
@@ -85,7 +93,7 @@ function url(slot,id){return APP+'/api/inventory?slot='+slot+(id?'&id='+id:'');}
 async function loop(){
  const code=readCode(),cx=codec(code);
  console.log('Web Library PC pairing code: '+code.match(/.{8}/g).join('-'));
- const sent=new Map();let beat=0,lastWork=Date.now(),lastError=0;
+ const sent=new Map();let beat=0,lastWork=Date.now(),lastError=0,uploadUntil=0;
  for(;;){
   try{
    if(Date.now()-beat>50000){
@@ -101,7 +109,7 @@ async function loop(){
     if(/^[a-f0-9]{32}$/.test(id)){
      if(!sent.has(id)){
       let result;
-      try{const req=cx.unpack(await r.arrayBuffer(),'request',id);result=await local(req);}
+      try{const req=cx.unpack(await r.arrayBuffer(),'request',id);if(typeof req.action==='string'&&req.action.startsWith('upload-'))uploadUntil=Date.now()+12000;result=await local(req);}
       catch(e){result=responseError(e instanceof TypeError?'The PC queue is not responding.':e.message);}
       let bytes=cx.pack(result,'reply',id);
       if(bytes.length>115000)bytes=cx.pack(responseError('Response exceeds the private relay limit.'),'reply',id);
@@ -113,7 +121,7 @@ async function loop(){
     }
    }
   }catch(e){if(Date.now()-lastError>60000){console.error('PC bridge waiting: '+e.message);lastError=Date.now();}}
-  await delay(Date.now()-lastWork<90000?1800:7500);
+  await delay(Date.now()<uploadUntil?300:Date.now()-lastWork<90000?1800:7500);
  }
 }
 function lock(){

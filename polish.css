@@ -1,0 +1,285 @@
+/* Compact controls preserve the selected wallpaper. */
+#app header {
+  padding-inline: 18px;
+  background: color-mix(in srgb, var(--headtop) 86%, transparent);
+  backdrop-filter: blur(22px) saturate(130%);
+  -webkit-backdrop-filter: blur(22px) saturate(130%);
+}
+#app .wordmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  letter-spacing: -0.7px;
+  font-size: 21px;
+}
+.wordmark svg {
+  width: 30px;
+  color: var(--sage);
+}
+#app .gear {
+  background: var(--panel);
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+}
+#app .gear svg {
+  width: 19px;
+}
+#app .bar,
+#app .grid {
+  gap: 12px;
+}
+#app .search input,
+#app .filterbtn,
+#app .vibe-search input {
+  min-height: 46px;
+  border-radius: 14px;
+}
+#app .search input::placeholder,
+#app .vibe-search input::placeholder,
+#view-retro input::placeholder {
+  color: var(--muted);
+  opacity: 0.9;
+}
+#app .vibe-search {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin-block: 8px 12px;
+}
+#app .vibe-search label {
+  font: 600 17px var(--display);
+  margin-bottom: 8px;
+}
+#app .vibe-search input {
+  background: var(--panel);
+  padding-inline: 12px;
+}
+#app .chips {
+  gap: 6px;
+}
+#app .chip {
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+#app .resultmeta {
+  font-size: 13px;
+  font-weight: 500;
+  padding-top: 8px;
+}
+#app .card {
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+#app .cardtitle {
+  font: 600 16px/1.25 var(--display);
+  min-height: 40px;
+}
+#app .cover {
+  background: var(--elev) !important;
+}
+#app .cover .ph {
+  font: 600 38px var(--display);
+  color: var(--muted);
+  opacity: 0.45;
+}
+#app .ratingchip {
+  font: 600 12px var(--body);
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: #08111ce0;
+  color: #fff;
+}
+#app .modepill {
+  font: 500 11px var(--body);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.sheet {
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -12px 48px #0003;
+}
+.sheet .flabel {
+  font: 600 15px var(--display);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.sheetbody {
+  overscroll-behavior: contain;
+}
+#app .party-picker .chip {
+  border-radius: 12px;
+  min-height: 44px;
+}
+#app .spinseg,
+#app .party-card {
+  border-radius: 18px;
+}
+#app .rollbtn {
+  border-radius: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#view-retro .retro-tabs button {
+  font: 600 14px var(--display);
+  flex: auto;
+}
+#view-retro .retro-tabs button[data-action="progress"] {
+  flex: 1.8;
+}
+#view-retro .retro-tabs {
+  gap: 4px;
+}
+#view-retro .retro-line {
+  padding: 14px 16px;
+}
+#view-retro .retro-poster {
+  border-radius: 18px;
+}
+#view-retro .retro-line .installed,
+#ra-game .installed {
+  color: var(--sage);
+}
+#pc-inventory {
+  background: var(--panel);
+  padding: 16px;
+  border-radius: 16px;
+}
+#pc-inventory code {
+  overflow-wrap: anywhere;
+}
+#view-retro #pc-inventory button {
+  background: var(--elev);
+}
+#pc-inventory summary {
+  cursor: pointer;
+  padding: 12px 0;
+}
+#pc-inventory ul {
+  padding-left: 18px;
+}
+#pc-list {
+  margin-top: 12px;
+}
+#pc-list small {
+  display: block;
+}
+body > nav {
+  background: color-mix(in srgb, var(--headtop) 90%, transparent);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+nav button {
+  position: relative;
+  gap: 6px;
+  padding-block: 12px;
+}
+nav button:before {
+  position: absolute;
+  content: "";
+  inset: 6px auto auto;
+  width: 48px;
+  height: 30px;
+  border-radius: 16px;
+  background: currentColor;
+  opacity: 0;
+  transform: scale(0.6);
+}
+nav button.on:before {
+  opacity: 0.13;
+  transform: scale(1);
+}
+@media (min-width: 960px) {
+  #app {
+    max-width: 1120px;
+  }
+  #app .grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 18px;
+  }
+  #view-retro {
+    max-width: 840px;
+    margin: auto;
+  }
+  #app header {
+    display: flex;
+    align-items: center;
+    gap: 40px;
+  }
+  #app header .tabs {
+    flex: 1;
+    margin: 0;
+  }
+  #app #view-party {
+    max-width: 740px;
+    margin: auto;
+  }
+}
+@media (max-width: 385px) {
+  #view-retro .retro-tabs button {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app > section,
+  #retro-content,
+  #familyCard:not(:empty),
+  .retro-dialog[open],
+  #app .card:nth-child(-n + 8) {
+    animation: settle 0.28s cubic-bezier(0.22, 0.8, 0.25, 1) backwards;
+  }
+  #app .card:nth-child(n + 3):nth-child(-n + 8) {
+    animation-delay: 0.05s;
+  }
+  nav button:before,
+  nav button svg,
+  #app .card,
+  #app .cover img,
+  #app .chip,
+  #app button,
+  .sheet button {
+    transition:
+      transform 0.22s cubic-bezier(0.22, 0.8, 0.25, 1),
+      color 0.18s,
+      opacity 0.2s,
+      background-color 0.2s;
+  }
+  nav button.on svg {
+    transform: translateY(-2px);
+  }
+  #app button:active,
+  .sheet button:active,
+  #app .chip:active,
+  #app .card:active {
+    transform: scale(0.975);
+  }
+  @media (hover: hover) {
+    #app .card:hover {
+      transform: translateY(-4px);
+    }
+    #app .card:hover .cover img {
+      transform: scale(1.045);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .scrim,
+  #app .card,
+  #app button {
+    transition: none;
+  }
+}

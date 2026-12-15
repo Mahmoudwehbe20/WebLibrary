@@ -1,11 +1,13 @@
 {
   "name": "weblibraryy",
   "main": "worker.mjs",
+  "durable_objects":{"bindings":[{"name":"INVENTORY","class_name":"Inventory"}]},
+  "migrations":[{"tag":"inventory-v1","new_sqlite_classes":["Inventory"]}],
   "compatibility_date": "2026-06-25",
   "build": { "command": "node build.mjs" },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/games", "/api/achievements"]
+    "run_worker_first": ["/api/games", "/api/achievements","/api/inventory"]
   }
 }

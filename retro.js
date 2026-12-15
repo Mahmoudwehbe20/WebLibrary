@@ -71,6 +71,157 @@ const Retro = (() => {
 <g fill="#dc5540"><circle cx="117" cy="81" r="5"/><circle cx="129" cy="74" r="5"/></g>
 <path d="m99 97 6-3m4 3 6-3" stroke-linecap="round"/></g>
 <path d="M42 22v14m-7-7h14m109 58v12m-6-6h12" stroke="#f3e7c8" stroke-width="3"/></svg>`;
+  let inventory,
+    installed = new Set(),
+    lastPull = 0;
+  const pairKey = "weblib:retro-pair";
+  const titleKey = (s) =>
+    clean(
+      s
+        .replace(
+          /\s*[([](?:USA|Europe|World|Japan|Rev |Disc |En[,)]|U\)|E\)|J\)).*$/i,
+          "",
+        )
+        .replace(/, The(?= - |$)/gi, "")
+        .replace(/^The /i, ""),
+    );
+  const has = (id, title) => installed.has(id + ":" + titleKey(title));
+  async function pull(code) {
+    if (!/^[a-f0-9]{24}$/.test(code))
+      throw Error("Enter the 24 characters shown on your PC.");
+    const digest = (s) =>
+      crypto.subtle.digest("SHA-256", new TextEncoder().encode(s + ":" + code));
+    const token = Array.from(new Uint8Array(await digest("auth")), (n) =>
+      n.toString(16).padStart(2, "0"),
+    ).join("");
+    const r = await fetch("/api/inventory", {
+      headers: { Authorization: "Bearer " + token },
+      cache: "no-store",
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!r.ok)
+      throw Error("No sync found. Check your code and run the PC companion.");
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    const key = await crypto.subtle.importKey(
+      "raw",
+      await digest("key"),
+      "AES-GCM",
+      false,
+      ["decrypt"],
+    );
+    const data = JSON.parse(
+      new TextDecoder().decode(
+        await crypto.subtle.decrypt(
+          { name: "AES-GCM", iv: bytes.slice(0, 12) },
+          key,
+          bytes.slice(12),
+        ),
+      ),
+    );
+    const names = new Map([
+      ["mame2003plus", 39],
+      ["mame", 39],
+    ]);
+    for (const s of all)
+      for (const n of Object.values(s.sources)) names.set(clean(n), s.id);
+    inventory = data;
+    lastPull = Date.now();
+    installed = new Set(
+      data.games.map(
+        ([system, title]) => names.get(clean(system)) + ":" + titleKey(title),
+      ),
+    );
+  }
+  async function pc() {
+    const box = $("retro-content");
+    box.innerHTML =
+      '<div id="pc-inventory"><h2>RetroArch on PC</h2><div id="pc-status" role="status"></div></div><div id="pc-list"></div>';
+    const panel = $("pc-inventory"),
+      status = $("pc-status"),
+      list = $("pc-list");
+    const code = await store.get(pairKey);
+    if (!box.isConnected) return;
+    if (!code) {
+      status.innerHTML =
+        '<p>Run the companion on your PC, then enter the private code it displays. Only your encrypted game and core list syncs. Saves and notes stay where they are.</p><form><input aria-label="Pairing code" type="password" placeholder="PC pairing code" required autocomplete="off"><button>Pair this device</button><p role="alert"></p></form>';
+      status.querySelector("form").onsubmit = async (e) => {
+        e.preventDefault();
+        const value = status
+          .querySelector("input")
+          .value.toLowerCase()
+          .replace(/[\s-]/g, "");
+        try {
+          await pull(value);
+          await store.set(pairKey, value);
+          if (box.isConnected) pc();
+        } catch (err) {
+          status.querySelector("[role=alert]").textContent = err.message;
+        }
+      };
+      return;
+    }
+    status.textContent = "Checking your last scan…";
+    try {
+      if (Date.now() - lastPull > 15000) await pull(code);
+      status.textContent = "";
+    } catch (e) {
+      status.textContent = "Unable to refresh. " + e.message;
+    }
+    if (!box.isConnected) return;
+    const actions = document.createElement("div");
+    actions.innerHTML = "<button>Refresh</button> <button>Unpair</button>";
+    actions.firstChild.onclick = () => {
+      lastPull = 0;
+      pc();
+    };
+    actions.lastChild.onclick = async () => {
+      await store.set(pairKey, "");
+      inventory = null;
+      installed.clear();
+      lastPull = 0;
+      pc();
+    };
+    panel.append(actions);
+    if (!inventory) return;
+    const { games, cores, updated, missing, skipped } = inventory;
+    const systems = [...new Set(games.map((g) => g[0]))].sort();
+    panel.insertAdjacentHTML(
+      "beforeend",
+      `<h3>${fmt(games.length)} games · ${cores.length} cores</h3><p>Last sync · ${esc(new Date(updated).toLocaleString())}</p><p>${Number(missing)} missing files · ${Number(skipped)} unreadable playlists</p><details><summary>Installed cores</summary>${cores.map(esc).join(" · ")}</details><input type="search" placeholder="Search installed games or cores" aria-label="Search installed games"><select aria-label="Installed systems"><option value="">All systems</option>${systems.map((s) => "<option>" + esc(s) + "</option>").join("")}</select>`,
+    );
+    const field = panel.querySelector("input"),
+      select = panel.querySelector("select");
+    let count = 60;
+    function paint() {
+      const found = games.filter(
+        ([s, t, c]) =>
+          (!select.value || select.value === s) &&
+          clean(t + " " + c).includes(clean(field.value)),
+      );
+      list.innerHTML =
+        found
+          .slice(0, count)
+          .map(
+            ([s, t, c]) =>
+              `<div class="retro-line"><div><strong>${esc(t)}</strong><small>${esc(s)} · ${c ? esc(c) + (cores.some((k) => clean(k) === clean(c)) ? "" : " (missing)") : "Auto core"}</small></div></div>`,
+          )
+          .join("") || "<p>No matching games</p>";
+      if (found.length > count) {
+        const more = document.createElement("button");
+        more.textContent = "Show more";
+        more.onclick = () => {
+          count += 60;
+          paint();
+        };
+        list.append(more);
+      }
+    }
+    field.oninput = select.onchange = () => {
+      count = 60;
+      paint();
+    };
+    paint();
+  }
   async function open() {
     if (!all.length) {
       root().innerHTML = "<p>Opening the archive…</p>";
@@ -83,11 +234,22 @@ const Retro = (() => {
       }
     }
     layout();
+    if (mode === "browse" && Date.now() - lastPull > 60000) {
+      const code = await store.get(pairKey);
+      if (code)
+        pull(code)
+          .then(() => render())
+          .catch(() => {});
+    }
   }
   function layout() {
     revision++;
-    root().innerHTML = `<div class="retro-tabs"><button data-action="browse" aria-pressed="${mode === "browse"}">Games</button><button data-action="progress" aria-pressed="${mode === "progress"}">RetroAchievements</button></div>
+    root().innerHTML = `<div class="retro-tabs"><button data-action="browse" aria-pressed="${mode === "browse"}">Games</button><button data-action="progress" aria-pressed="${mode === "progress"}">RetroAchievements</button><button data-action="installed" aria-pressed="${mode === "installed"}">Installed</button></div>
  <div id="retro-content"></div>`;
+    if (mode === "installed") {
+      pc();
+      return;
+    }
     if (mode === "progress") {
       account();
       return;
@@ -215,7 +377,7 @@ const Retro = (() => {
               .map(([name, id, i]) =>
                 item(
                   name,
-                  label(byId(id)),
+                  (has(id, name) ? "Installed · " : "") + label(byId(id)),
                   `data-game="${i}" data-source="${id}"`,
                 ),
               )
@@ -264,7 +426,8 @@ const Retro = (() => {
                 .join(" · ");
               return item(
                 g.name,
-                meta || g.credits[2] || label(selected),
+                (has(selected.id, g.name) ? "Installed · " : "") +
+                  (meta || g.credits[2] || label(selected)),
                 `data-game="${i}" data-source="${selected.id}"`,
                 `<span class="retro-cover">${esc(initials(g.name))}${coverBlocked(g) ? "" : gameImage(g, true)}</span>`,
               );
@@ -544,6 +707,7 @@ const Retro = (() => {
       desc = $("descbody"),
       fold = $("descwrap");
     box.innerHTML =
+      (has(g.retro, g.name) ? '<p class="installed">Installed on PC</p>' : "") +
       '<button data-action="lookup">Find achievement sets</button>';
     const fallback = [
       g.name,
@@ -609,6 +773,10 @@ const Retro = (() => {
         case "back":
           selected = null;
           reset();
+          break;
+        case "installed":
+          mode = "installed";
+          layout();
           break;
         case "browse":
           mode = "browse";

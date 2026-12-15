@@ -4,6 +4,7 @@ await mkdir("dist", { recursive: true });
 for (const asset of [
   "retro.js",
   "retro.css",
+  "polish.css",
   "systems.json",
   "index.html",
   "sw.js",

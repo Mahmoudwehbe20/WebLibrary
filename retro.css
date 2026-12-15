@@ -1,0 +1,335 @@
+#app header {
+  padding: calc(8px + var(--safe-t)) 16px 8px;
+  background: var(--nav);
+  border-bottom: 1px solid var(--line);
+}
+#app .marquee {
+  align-items: center;
+}
+#app .wordmark {
+  font-size: 22px;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 600;
+}
+#app .gear {
+  border: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--text);
+}
+#app .tab,
+nav button,
+#app .chip,
+.flabel {
+  letter-spacing: 0;
+  text-transform: none;
+}
+nav button {
+  font: 500 12px var(--body);
+  padding: 12px 0;
+  gap: 4px;
+}
+#app .search input,
+#app .vibe-search input {
+  font-size: 16px;
+}
+#app .resultmeta {
+  font: 13px var(--body);
+  color: var(--muted);
+}
+#app .vibe-search {
+  padding: 12px;
+  border-radius: 12px;
+}
+#app .cardtitle {
+  font-size: 15px;
+  line-height: 1.3;
+}
+#app .cardbody {
+  padding: 12px;
+}
+#app .card {
+  box-shadow: none;
+}
+#app .stat {
+  font: 12px var(--body);
+}
+#app .chip {
+  font: 500 13px var(--body);
+  padding: 8px 12px;
+}
+#app .chips {
+  flex-wrap: nowrap;
+  overflow: auto;
+  scrollbar-width: none;
+}
+#app .chips > * {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@media (max-width: 760px) {
+  #app .tabs {
+    display: none;
+  }
+}
+@media (min-width: 761px) {
+  body > nav {
+    display: none;
+  }
+  #app .tabs {
+    margin-top: 4px;
+  }
+  #app .tab {
+    font-size: 15px;
+  }
+}
+#view-retro {
+  padding: 16px;
+}
+:is(#view-retro, #ra-game, .retro-dialog) {
+  font: 15px/1.5 var(--body);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+:is(#view-retro, .retro-dialog) h2 {
+  font: 600 26px/1.2 var(--display);
+  margin: 8px 0 16px;
+}
+:is(#view-retro, #ra-game, .retro-dialog) :is(p, small) {
+  color: var(--muted);
+  margin: 8px 0 12px;
+  font-size: 14px;
+}
+:is(#view-retro, #ra-game, .retro-dialog, #game-stores) a {
+  color: var(--sage);
+  text-underline-offset: 3px;
+}
+:is(#view-retro, #ra-game, .retro-dialog)
+  :where(input:not([type="checkbox"]), select, button) {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+:is(#view-retro, #ra-game, .retro-dialog)
+  :is(select, input:not([type="checkbox"])) {
+  font-size: 16px;
+  width: 100%;
+  margin: 4px 0 8px;
+}
+:is(#view-retro, #ra-game, .retro-dialog) button {
+  cursor: pointer;
+  font-weight: 600;
+}
+:is(#view-retro, #ra-game, .retro-dialog) button:disabled {
+  opacity: 0.55;
+}
+:is(#view-retro, #ra-game, .retro-dialog) button:active {
+  background: var(--elev);
+}
+:is(#view-retro, #ra-game, .retro-dialog)
+  :is(button, input, select):focus-visible {
+  outline: 2px solid var(--sage);
+  outline-offset: 1px;
+}
+#view-retro .retro-tabs,
+#retro-tools {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+#view-retro .retro-tabs button {
+  flex: 1;
+  padding: 8px 4px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+#view-retro .retro-tabs button[aria-pressed] {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid var(--line);
+  color: var(--muted);
+  border-radius: 0;
+}
+#view-retro .retro-tabs button[aria-pressed="true"] {
+  border-color: var(--sage);
+  color: var(--sage);
+}
+.retro-poster {
+  display: flex;
+  position: relative;
+  align-items: center;
+  background: #20323b;
+  color: #fff0ce;
+  min-height: 128px;
+  margin: 16px 0 12px;
+  padding: 16px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.retro-poster svg {
+  position: absolute;
+  right: 0;
+  width: 46%;
+}
+#view-retro .retro-poster h2 {
+  margin: 0 0 8px;
+  font-size: clamp(19px, 6vw, 30px);
+}
+.retro-poster span {
+  font-size: 14px;
+}
+#retro-tools {
+  margin: 0;
+}
+#retro-tools select {
+  flex: 1;
+}
+:is(#view-retro, #ra-game) .retro-line {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--panel);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  padding: 12px;
+}
+.retro-line span:nth-last-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.retro-line span:last-child {
+  font-size: 22px;
+  color: var(--muted);
+}
+.retro-line strong {
+  font: 600 16px/1.3 var(--display);
+}
+:is(#view-retro, #ra-game) .retro-line small {
+  display: block;
+  margin: 4px 0 0;
+  font-weight: 400;
+  font-size: 13px;
+}
+:is(#view-retro, #ra-game) .retro-line:first-of-type {
+  border-radius: 12px 12px 0 0;
+}
+.retro-cover {
+  display: grid;
+  place-items: center;
+  position: relative;
+  flex: 0 0 64px;
+  height: 72px;
+  border-radius: 4px;
+  background: var(--elev);
+  color: var(--muted);
+}
+.retro-cover img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--panel);
+}
+:is(#view-retro, .retro-dialog) .retro-back {
+  background: none;
+  border: 0;
+  padding-left: 0;
+  color: var(--sage);
+}
+#view-retro .retro-primary,
+#view-retro .retro-more,
+#ra-game > button {
+  width: 100%;
+  margin-top: 12px;
+  color: var(--sage);
+}
+#view-retro .retro-primary {
+  background: var(--sage);
+  color: var(--accent-fg);
+}
+#ra-game {
+  margin-top: 12px;
+  max-height: 300px;
+  overflow: auto;
+}
+#retro-form label {
+  display: block;
+  margin-top: 12px;
+}
+#retro-form input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--sage);
+}
+.retro-dialog {
+  width: min(92%, 620px);
+  max-height: 84dvh;
+  padding: 0 20px 20px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overscroll-behavior: contain;
+}
+.retro-dialog::backdrop {
+  background: #000a;
+}
+.retro-dialog .retro-back {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  width: 100%;
+  text-align: right;
+}
+.retro-dialog article {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.retro-dialog article small {
+  color: var(--sage);
+}
+.retro-dialog progress,
+.retro-line progress {
+  accent-color: var(--sage);
+  width: 100%;
+}
+.retro-line progress {
+  width: 40px;
+}
+@media (max-width: 360px) {
+  #view-retro .retro-tabs button {
+    font-size: 13px;
+  }
+  .retro-poster svg {
+    width: 40%;
+  }
+  .retro-poster span {
+    font-size: 12px;
+  }
+}
+#view-retro .retro-line:last-child {
+  border-radius: 0 0 12px 12px;
+}
+#view-retro .retro-line:only-child {
+  border-radius: 12px;
+}
+#view-retro .retro-line strong {
+  display: block;
+}
+#view-retro .retro-line small {
+  margin-top: 4px;
+}
+#view-retro .retro-line:is(:hover, :focus-visible) {
+  background: var(--elev);
+}

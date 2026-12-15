@@ -1,3 +1,4 @@
+import { achievements } from "./achievements.mjs";
 const LIST_PARAMETERS = [
   "search", "ordering", "dates", "metacritic", "genres",
   "parent_platforms", "tags", "page", "page_size"
@@ -17,6 +18,7 @@ const catalogResponse = payload =>
 export default {
   async fetch(request, env) {
     const incoming = new URL(request.url);
+    if (incoming.pathname === "/api/achievements") return achievements(request);
     if (incoming.pathname !== "/api/games") return env.ASSETS.fetch(request);
     if (request.method !== "GET") {
       return new Response(null, { status: 405, headers: { Allow: "GET" } });

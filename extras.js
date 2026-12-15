@@ -78,6 +78,8 @@ function readLibraryBackup(data) {
       addedAt: Number.isFinite(entry.addedAt) ? entry.addedAt : Date.now(),
       game: {
         id: game.id, name: game.name,
+        retro: Number.isSafeInteger(game.retro) && game.retro>0 ? game.retro : undefined,
+        credits: textList(game.credits),
         year: Number.isInteger(game.year) ? game.year : null,
         rating: Number.isFinite(game.rating) ? game.rating : 0,
         metacritic: Number.isFinite(game.metacritic) ? game.metacritic : null,

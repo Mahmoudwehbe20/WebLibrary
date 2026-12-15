@@ -184,17 +184,19 @@
 <link rel="stylesheet" href="spectrum.css?version=10">
 <link rel="stylesheet" href="tournament.css?version=10">
 <link rel="stylesheet" href="truth-dare.css?version=14">
+<link rel="stylesheet" href="retro.css?version=15">
 </head>
 <body>
 <div id="wallpaper" data-scene="plain" aria-hidden="true"><canvas id="wallpaper-canvas"></canvas></div>
 <div id="app">
   <header>
     <div class="marquee">
-      <div class="wordmark">WEB LIBRARY</div>
-      <button class="gear" onclick="openSettings()" aria-label="Settings">⚙</button>
+      <div class="wordmark">Web Library</div>
+      <button class="gear" onclick="openSettings()" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg></button>
     </div>
     <div class="tabs">
       <button class="tab on" id="tab-discover" onclick="setView('discover')">Discover</button>
+      <button class="tab" id="tab-retro" onclick="setView('retro')">Retro</button>
       <button class="tab" id="tab-spin" onclick="setView('spin')">Spin</button>
       <button class="tab" id="tab-party" onclick="setView('party')">Party</button>
       <button class="tab" id="tab-library" onclick="setView('library')">Library <span class="count" id="libcount"></span></button>
@@ -217,6 +219,7 @@
     <div class="grid" id="results"></div>
   </section>
 
+  <section id="view-retro" style="display:none" aria-label="Retro library"></section>
   <section id="view-spin" style="display:none">
     <div class="famwrap">
       <div class="spinseg">
@@ -229,7 +232,7 @@
         <input id="spinvibe" placeholder="Cozy, chaotic party, puzzles…" maxlength="120" autocomplete="off">
       </div>
       <div id="familyCard" aria-live="polite"></div>
-      <button class="rollbtn" id="rollbtn" onclick="rollSpin()">🎲 Spin a game</button>
+      <button class="rollbtn" id="rollbtn" onclick="rollSpin()">Spin a game</button>
       <div class="famtoggle" id="kidrow" style="display:none"><span>Kid-friendly only (ESRB E or E10+)</span><button type="button" class="sw" id="kidsw" aria-label="Kid-friendly only" aria-pressed="false" onclick="toggleKid()"></button></div>
     </div>
   </section>
@@ -261,6 +264,7 @@
 
 <nav><div class="max">
   <button id="nav-discover" class="on" onclick="setView('discover')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>Discover</button>
+  <button id="nav-retro" onclick="setView('retro')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M5 12h6M8 9v6m6-2h2m1-3h2"/></svg>Retro</button>
   <button id="nav-spin" onclick="setView('spin')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>Spin</button>
   <button id="nav-party" onclick="setView('party')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12c0-3 5-6 8-8 3 2 8 5 8 8s-5 6-8 8c-3-2-8-5-8-8Z"/><circle cx="12" cy="12" r="2"/></svg>Party</button>
   <button id="nav-library" onclick="setView('library')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h16M4 19h16"/></svg>Library</button>
@@ -329,7 +333,8 @@
 
   </div></div>
 
-<script src="extras.js?version=13"></script>
+<script src="retro.js?version=15"></script>
+<script src="extras.js?version=15"></script>
 <script src="wallpapers.js?version=5"></script>
 <script src="charades.js?version=14"></script>
 <script src="spectrum.js?version=10"></script>
@@ -449,7 +454,7 @@ function gameImage(game,lazy=false){
   return `<img src="${esc(game.image)}" ${lazy?'loading="lazy"':""} alt="" onerror="this.remove()">`;
 }
 function repaintCovers(){
-  renderResults();renderLibrary();renderSpinCard();
+  renderResults();renderLibrary();renderSpinCard();if(state.view==="retro")Retro.repaint();
   if(state.detailGame&&document.getElementById("detailsheet").classList.contains("show"))renderDetail();
 }
 function setCoverMode(mode){
@@ -475,7 +480,7 @@ function imagesUpdated(game){
   imgDebounce=setTimeout(()=>{state.view==="discover"?renderResults():state.view==="library"?renderLibrary():renderSpinCard()},220);
 }
 async function enrichImage(game){
-  if(!game||coverBlocked(game)||game.image||game._tried)return;game._tried=true;
+  if(!game||game.retro||coverBlocked(game)||game.image||game._tried)return;game._tried=true;
   const ck="weblib:img:"+coverKey(game);const cached=await store.get(ck);
   if(cached!==null){if(cached!=="none"){game.image=cached;imagesUpdated(game)}return}
   try{
@@ -689,7 +694,7 @@ function passClientOnly(g){const f=state.filters;
 function passAll(g){const f=state.filters;
   if(!passClientOnly(g))return false;
   if(f.minMc&&(g.metacritic||0)<f.minMc)return false;
-  if(g.year&&g.year<f.minYear)return false;
+  if(g.year&&g.year<f.minYear&&!(g.retro&&f.minYear===1980))return false;
   if(g.year&&g.year>f.maxYear)return false;
   if(f.genres.length&&!f.genres.some(x=>g.genres.includes(x)))return false;
   if(f.platforms.length&&!f.platforms.some(fam=>famMatch(g,fam)))return false;
@@ -698,7 +703,7 @@ function filterAll(list){return list.filter(passAll)}
 function filterClientOnly(list){return list.filter(passClientOnly)}
 function coverHTML(g){const grad=gradFor(g.name);const img=gameImage(g,true);
   return `<div class="cover" style="background:${grad}"><div class="ph">${esc(initials(g.name))}</div>${img}<div class="ratingchip">${g.rating?`★ ${g.rating.toFixed(1)}`:"Unrated"}</div></div>`}
-function modePills(g){return (isLocal(g)?'<span class="modepill local">Local</span>':"")+(isCoop(g)?'<span class="modepill coop">Co-op</span>':"")+(isMulti(g)?'<span class="modepill multi">MP</span>':"")||'<span class="modepill">Solo</span>'}
+function modePills(g){if(g.retro)return esc(g.platforms[0]);return (isLocal(g)?'<span class="modepill local">Local</span>':"")+(isCoop(g)?'<span class="modepill coop">Co-op</span>':"")+(isMulti(g)?'<span class="modepill multi">MP</span>':"")||'<span class="modepill">Solo</span>'}
 function gameCard(g,reason=""){const sh=state.shelves[g.id];
   const spine=sh?`<div class="spine" style="background:${SHELVES[sh.status].color}"></div>`:"";
   const tag=sh?`<div class="shelftag" style="background:${SHELVES[sh.status].color};color:#161a10">${SHELVES[sh.status].short}</div>`:"";
@@ -783,7 +788,7 @@ function renderLibrary(){
   if(state.libQ)games=games.filter(g=>g.name.toLowerCase().includes(state.libQ.toLowerCase()));
   games=filterAll(games);
   games.sort((a,b)=>(state.shelves[b.id].addedAt||0)-(state.shelves[a.id].addedAt||0));
-  document.getElementById("librarygrid").innerHTML=games.length?games.map(gameCard).join(""):
+  document.getElementById("librarygrid").innerHTML=games.length?games.map(g=>gameCard(g)).join(""):
     `<div class="empty" style="grid-column:1/-1"><div class="big">${ids.length?"No games match":"Your library is empty"}</div>${ids.length?"Loosen the shelf or filters above.":"Find a game in Discover and add it to a shelf."}</div>`;
   enrichList(games);
 }
@@ -850,11 +855,11 @@ function renderSpinCard(){
 }
 
 function openDetail(id){let game=(state.view==="spin"&&state.familyPick?.id===id?state.familyPick:null)||(state.view==="library"?state.shelves[id]?.game:null)||discoveryGames().find(g=>g.id===id)||state.shelves[id]?.game||SAMPLE.find(g=>g.id===id);
-  if(!game)return;state.detailGame=game;renderDetail();showSheet("detailsheet");enrichImage(game)}
+  if(!game)return;state.detailGame=game;renderDetail();document.getElementById("detailbody").scrollTop=0;showSheet("detailsheet");enrichImage(game)}
 function renderDetail(){
   const g=state.detailGame,sh=state.shelves[g.id];
   const aboutOpen=document.getElementById("descwrap")?.open&&document.getElementById("descwrap")?.dataset.game===String(g.id);
-  const modes=[isLocal(g)?"Local":null,isCoop(g)?"Co-op":null,isMulti(g)?"Multiplayer":null].filter(Boolean).join(" · ")||"Single-player";
+  const modes=g.retro?Retro.metadata(g):[isLocal(g)?"Local":null,isCoop(g)?"Co-op":null,isMulti(g)?"Multiplayer":null].filter(Boolean).join(" · ")||"Single-player";
   const seg=Object.entries(SHELVES).map(([k,v])=>{const on=sh&&sh.status===k;return `<button class="${on?"on":""}" style="${on?`background:${v.color}`:""}" onclick="setShelf(${g.id},'${k}')">${v.short}</button>`}).join("");
   const ur=sh&&sh.userRating||0;const stars=[1,2,3,4,5].map(n=>`<span class="${n<=ur?"on":""}" onclick="setUserRating(${g.id},${n})">★</span>`).join("");
   const cov=gameImage(g);
@@ -862,7 +867,8 @@ function renderDetail(){
     <div class="dhead"><div class="dcover" style="background:${gradFor(g.name)}"><div class="ph">${esc(initials(g.name))}</div>${cov}</div>
       <div style="flex:1;min-width:0"><div class="dtitle">${esc(g.name)}</div>
         <div class="dmeta">${g.rating?`★ ${g.rating.toFixed(1)}`:"Unrated"}${g.metacritic?`  ·  Metacritic ${g.metacritic}`:""}${g.players?`  ·  ${esc(g.players)} players`:""}<br>${g.year||"—"}${g.esrb?`  ·  <span class="esrb">${g.esrb}</span>`:""}<br>${esc(g.genres.join(" · ")||"—")}<br>${modes}<br>${esc(g.platforms.join(" · ")||"")}</div></div></div>
-    <div class="store-links" id="game-stores">${gameStoreLinks(g)}</div>
+    <div class="store-links" id="game-stores">${g.retro?Retro.links(g):gameStoreLinks(g)}</div>
+    ${g.retro?'<div id="ra-game"></div>':""}
     <div class="fgroup"><div class="flabel">On your shelf</div><div class="seg">${seg}</div></div>
     <details class="fold" id="descwrap" data-game="${g.id}" ${aboutOpen?"open":""}>
       <summary>About this game</summary><p class="help" id="descbody">Loading game details…</p>
@@ -876,7 +882,7 @@ function renderDetail(){
     <details class="fold"><summary>More options</summary>
       <button type="button" class="chip" onclick="toggleHiddenCover()">${state.hiddenCovers.includes(coverKey(g))?"Undo manual cover hide":"Always hide this cover"}</button>
     </details>`;
-  loadGameInfo(g);
+  if(g.retro)Retro.details(g);else loadGameInfo(g);
 }
 async function setShelf(id,status){const g=state.detailGame||state.lastFetch.find(x=>x.id===id)||SAMPLE.find(x=>x.id===id);
   const ex=state.shelves[id]||{};state.shelves[id]={...ex,status,userRating:ex.userRating||0,notes:ex.notes||"",addedAt:ex.addedAt||Date.now(),game:g};
@@ -951,9 +957,9 @@ async function saveSettings(){state.dataSourceUrl=document.getElementById("dsinp
   st.textContent=state.source==="live"?"✓ Connected — full catalog loaded":"Using starter set — couldn't reach a live source"}
 
 function setView(v){if(state.view==="party"&&v!=="party")hideImposterSecret();state.view=v;
-  ["discover","spin","party","library"].forEach(x=>{document.getElementById("view-"+x).style.display=v===x?"":"none";
+  ["discover","retro","spin","party","library"].forEach(x=>{document.getElementById("view-"+x).style.display=v===x?"":"none";
     document.getElementById("tab-"+x).classList.toggle("on",v===x);document.getElementById("nav-"+x).classList.toggle("on",v===x)});
-  if(v==="library")renderLibrary();if(v==="party")renderPartyGame();if(v==="discover"&&state.discoverFiltersDirty){state.discoverFiltersDirty=false;restartDiscover()}window.scrollTo(0,0)}
+  if(v==="retro")Retro.open();if(v==="library")renderLibrary();if(v==="party")renderPartyGame();if(v==="discover"&&state.discoverFiltersDirty){state.discoverFiltersDirty=false;restartDiscover()}window.scrollTo(0,0)}
 function setLibFilter(k){state.libFilter=k;renderLibrary()}
 function showSheet(id){document.getElementById("scrim").classList.add("show");document.getElementById(id).classList.add("show")}
 function closeSheets(){document.getElementById("scrim").classList.remove("show");document.querySelectorAll(".sheet").forEach(s=>s.classList.remove("show"))}

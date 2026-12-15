@@ -38,3 +38,11 @@
 .wl-pc-versions select{width:100%;min-width:0}
 .wl-retro-filter{display:inline-flex;align-items:center;gap:8px;min-height:38px;border:1px solid var(--line);border-radius:8px;padding:5px 11px;margin:6px 0}
 .wl-retro-filter input{accent-color:var(--sage)}
+
+#wl-inbox-screen{width:min(720px,calc(100% - 20px));max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);overflow:auto}
+#wl-inbox-screen::backdrop{background:rgb(0 0 0 / 62%)}
+#wl-inbox-screen h3{font-size:17px;margin:1.1rem 0 .4rem}
+#wl-inbox-screen input,#wl-inbox-screen textarea{max-width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;color:var(--text);background:var(--bg);font:inherit}
+#wl-inbox-screen textarea{display:block;width:100%;box-sizing:border-box;margin:.45rem 0}
+#wl-inbox-screen button{white-space:normal;overflow-wrap:anywhere}
+.wl-inbox-files{flex-basis:100%;overflow-wrap:anywhere}.wl-inbox-files:empty{display:none}

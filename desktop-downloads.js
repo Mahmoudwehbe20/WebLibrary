@@ -143,9 +143,10 @@
     if(!stored()){pair(show);return;}
     if(!screen){
       screen=document.createElement("dialog");screen.id="wl-q-screen";screen.setAttribute("aria-labelledby","wl-q-heading");
-      screen.innerHTML='<div class="wl-q-inner"><div class="wl-q-title"><h2 id="wl-q-heading">Downloads</h2><button id="wl-q-back" type="button" class="wl-q-button">Back</button></div><p class="wl-q-help">Files go to RetroArch → Load Content → Downloads → Web Library on your PC.</p><div class="wl-q-controls"><label>Download mode <select id="wl-q-mode"><option value="1">One at a time</option><option value="2">Two at once</option></select></label><button id="wl-q-clear" type="button" class="wl-q-button" disabled>Clear history</button><button id="wl-q-cancelall" type="button" class="wl-q-button" disabled>Cancel all</button><button id="wl-q-pair" type="button" class="wl-q-button">Change PC</button></div><p id="wl-q-status" class="wl-q-help" role="status"></p><div id="wl-q-rows"></div></div>';
+      screen.innerHTML='<div class="wl-q-inner"><div class="wl-q-title"><h2 id="wl-q-heading">Downloads</h2><button id="wl-q-back" type="button" class="wl-q-button">Back</button></div><p class="wl-q-help">Files go to RetroArch → Load Content → Downloads → Web Library on your PC.</p><div class="wl-q-controls"><label>Download mode <select id="wl-q-mode"><option value="1">One at a time</option><option value="2">Two at once</option></select></label><button id="wl-q-clear" type="button" class="wl-q-button" disabled>Clear history</button><button id="wl-q-cancelall" type="button" class="wl-q-button" disabled>Cancel all</button><button id="wl-q-inbox" type="button" class="wl-q-button">Add Torrents</button><button id="wl-q-pair" type="button" class="wl-q-button">Change PC</button></div><p id="wl-q-status" class="wl-q-help" role="status"></p><div id="wl-q-rows"></div></div>';
       document.body.append(screen);
       $("wl-q-back").onclick=()=>screen.close();
+      $("wl-q-inbox").onclick=()=>{screen.close();showInbox();};
       $("wl-q-pair").onclick=()=>{screen.close();pair(show);};
       $("wl-q-mode").onchange=e=>action({action:"mode",limit:Number(e.target.value)});
       $("wl-q-clear").onclick=()=>action({action:"clear-history"});
@@ -176,7 +177,10 @@
         catch(e){msg.textContent=e.message;}
         finally{download.disabled=false;}
       });
-      const update=()=>{const v=result.versions.find(x=>x.id===select.value);download.disabled=!v?.ready;msg.textContent=!v?"Choose an edition.":v.ready?bytes(v.bytes)+" · Downloads go to your PC.":v.reason;};
+      const selectedFiles=document.createElement("ul");
+      selectedFiles.className="wl-inbox-files";
+      container.insertBefore(selectedFiles,msg);
+      const update=()=>{const v=result.versions.find(x=>x.id===select.value);download.disabled=!v?.ready;selectedFiles.replaceChildren();for(const name of v?.files||[])text(selectedFiles,"li",name);msg.textContent=!v?"Choose an edition.":v.ready?bytes(v.bytes)+" · Downloads go to your PC.":v.reason;};
       select.onchange=update;update();
     }catch(e){msg.textContent=e.message;button(container,"Try again",()=>listVersions(container,game));}
   }
@@ -189,7 +193,107 @@
   async function availability(){
     if(table)return table;
     if(!stored())throw Error("Pair your PC to use Downloadable only.");
-    table=await call({action:"availability"});return table;
+    const merged={};let offset=0;
+    do{
+      const page=await call({action:"availability",offset});
+      if(!page.items){Object.assign(merged,page);break;}
+      Object.assign(merged,page.items);offset=page.next;
+    }while(offset!==null);
+    table=merged;return table;
+  }
+  let inbox=null,inboxTick=0,inboxOffset=0,inboxBusy=false,inboxChanged=false;
+  const approvedTrackers=new Set(["udp://tracker.opentrackr.org:1337/announce","udp://open.stealth.si:80/announce","udp://tracker.torrent.eu.org:451/announce"]);
+  function normalizeMagnets(value){
+    const rows=value.trim().split(/\n+/).map(s=>s.trim()).filter(Boolean);
+    if(!rows.length||rows.length>8)throw Error("Paste one to eight magnet links, one per line.");
+    const found=new Map();
+    for(const raw of rows){
+      if(!raw.toLowerCase().startsWith("magnet:?")||raw.length>3000)throw Error("Each line must be a magnet link, not a website URL.");
+      const p=new URLSearchParams(raw.slice(8).replaceAll("&amp;","&"));
+      const hashes=[...new Set(p.getAll("xt").filter(v=>/^urn:btih:[a-f0-9]{40}$/i.test(v)).map(v=>v.toLowerCase()))];
+      if(hashes.length!==1)throw Error("This inbox needs v1 magnets with a 40-character torrent hash.");
+      const value=new URLSearchParams([["xt",hashes[0]],...[...new Set(p.getAll("tr").filter(v=>approvedTrackers.has(v)))].map(t=>["tr",t])]);
+      found.set(hashes[0],"magnet:?"+value);
+    }
+    return [...found.values()];
+  }
+  function drawInbox(data){
+    $("wl-inbox-path").textContent=data.folder;
+    $("wl-inbox-summary").textContent=data.sources+" imported · "+data.linked+" files linked · "+data.reviewCount+" to review";
+    $("wl-inbox-message").textContent=data.message;
+    $("wl-inbox-scan").disabled=data.running;
+    $("wl-inbox-add").disabled=data.running;
+    $("wl-inbox-prev").disabled=!inboxOffset;
+    $("wl-inbox-next").disabled=inboxOffset+15>=data.reviewCount;
+    $("wl-inbox-reports").replaceChildren();
+    for(const report of data.recent||[])text($("wl-inbox-reports"),"li",report);
+    const list=$("wl-inbox-review");
+    if(list.dataset.signature===JSON.stringify(data.review))return;
+    list.dataset.signature=JSON.stringify(data.review);list.replaceChildren();
+    if(!data.review.length)text(list,"p","Nothing needs review.","wl-q-help");
+    for(const row of data.review){
+      const card=document.createElement("article");card.className="wl-q-row";list.append(card);
+      text(card,"strong",row.name);text(card,"p",row.path+" · "+bytes(row.bytes),"wl-q-help");
+      text(card,"p",row.why,"wl-q-help");
+      const controls=document.createElement("div");controls.className="wl-q-controls";card.append(controls);
+      button(controls,"Find game",()=>{
+        if(card.querySelector("form"))return;
+        const form=document.createElement("form");form.className="wl-q-controls";card.append(form);
+        const field=document.createElement("input");field.type="search";field.maxLength=100;field.placeholder="Search by title";field.setAttribute("aria-label","Search catalog by title");form.append(field);
+        const send=document.createElement("button");send.type="submit";send.textContent="Search";send.className="wl-q-button";form.append(send);
+        const results=document.createElement("div");card.append(results);
+        form.onsubmit=async e=>{
+          e.preventDefault();results.textContent="Searching…";
+          try{
+            const matches=await call({action:"inbox-search",title:field.value.trim()});
+            results.replaceChildren();
+            if(!matches.games.length)text(results,"p","No matches. Try a shorter name.","wl-q-help");
+            for(const g of matches.games)button(results,g.title+" · "+g.console,()=>{if(confirm("Link "+row.name+" to "+g.title+" on "+g.console+"?"))inboxAction({action:"inbox-link",member:row.id,game:g.id});});
+          }catch(e){results.textContent=e.message;}
+        };
+        field.focus();
+      });
+      button(controls,"Hide",()=>inboxAction({action:"inbox-hide",member:row.id}));
+    }
+  }
+  async function refreshInbox(){
+    if(inboxBusy||!inbox?.open)return;
+    inboxBusy=true;
+    try{
+      const data=await call({action:"inbox-status",offset:inboxOffset});
+      if(inboxChanged&&!data.running){table=null;inboxChanged=false;}
+      drawInbox(data);
+    }catch(e){$("wl-inbox-message").textContent=e.message;}
+    finally{inboxBusy=false;}
+  }
+  async function inboxAction(command){
+    $("wl-inbox-message").textContent="Sending to your PC…";
+    try{await call(command);inboxChanged=true;table=null;}
+    catch(e){$("wl-inbox-message").textContent=e.message;return;}
+    refreshInbox();
+  }
+  function showInbox(){
+    if(!stored()){pair(showInbox);return;}
+    if(!inbox){
+      inbox=document.createElement("dialog");inbox.id="wl-inbox-screen";inbox.setAttribute("aria-labelledby","wl-inbox-heading");document.body.append(inbox);
+      inbox.innerHTML='<div class="wl-q-inner"><div class="wl-q-title"><h2 id="wl-inbox-heading">Add Torrents</h2><button type="button" id="wl-inbox-back" class="wl-q-button">Back</button></div><p class="wl-q-help">Import file lists, not payloads. Games only start downloading after you choose a version.</p><h3>From your PC</h3><p class="wl-q-help">Drop .torrent files into <strong>Torrent Inbox</strong>, then scan.</p><p id="wl-inbox-path" class="wl-q-help"></p><div class="wl-q-controls"><button id="wl-inbox-scan" class="wl-q-button" type="button">Scan PC inbox</button><button id="wl-inbox-copy" class="wl-q-button" type="button">Copy folder path</button></div><h3>Magnet links</h3><label for="wl-inbox-magnets">Up to eight links, one per line</label><textarea id="wl-inbox-magnets" rows="3" maxlength="24000" spellcheck="false"></textarea><button id="wl-inbox-add" class="wl-q-button" type="button">Read magnet file lists</button><p id="wl-inbox-message" class="wl-q-help" role="status"></p><p id="wl-inbox-summary" class="wl-q-help"></p><ul id="wl-inbox-reports" class="wl-q-help"></ul><h3>Review matches</h3><div id="wl-inbox-review"></div><div class="wl-q-controls"><button id="wl-inbox-prev" class="wl-q-button" type="button">Previous</button><button id="wl-inbox-next" class="wl-q-button" type="button">Next</button></div></div>';
+      $("wl-inbox-back").onclick=()=>{inbox.close();show();};
+      $("wl-inbox-scan").onclick=()=>inboxAction({action:"inbox-scan"});
+      $("wl-inbox-copy").onclick=async()=>{try{await navigator.clipboard.writeText($("wl-inbox-path").textContent);$("wl-inbox-message").textContent="Folder path copied.";}catch{$("wl-inbox-message").textContent="Select and copy the path shown above.";}}; 
+      $("wl-inbox-add").onclick=()=>{
+        try{
+          const magnets=normalizeMagnets($("wl-inbox-magnets").value);
+          if(confirm("The PC will contact BitTorrent peers for these file lists only. Your IP may be visible to peers. Continue?"))
+            inboxAction({action:"inbox-magnets",magnets});
+        }catch(e){$("wl-inbox-message").textContent=e.message;}
+      };
+      $("wl-inbox-prev").onclick=()=>{inboxOffset=Math.max(0,inboxOffset-15);refreshInbox();};
+      $("wl-inbox-next").onclick=()=>{inboxOffset+=15;refreshInbox();};
+      inbox.addEventListener("close",()=>{clearInterval(inboxTick);inboxTick=0;});
+    }
+    if(!inbox.open)inbox.showModal();
+    refreshInbox();
+    if(!inboxTick)inboxTick=setInterval(()=>{if(document.visibilityState==="visible")refreshInbox();},8500);
   }
   window.PCDownloads={show,pair,availability,addGameLink,paired:()=>!!stored()};
   function init(){

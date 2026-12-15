@@ -44,6 +44,20 @@ function validate(command){
  const action=command.action;
  if (action==='status'&&exact(['action']))return {url:'/preview/status'};
  if (action==='availability'&&exact(['action']))return {url:'/retro/downloadable.json'};
+ if (action==='availability'&&exact(['action','offset'])&&Number.isInteger(command.offset)&&command.offset>=0&&command.offset<=200000)
+  return {url:'/retro/downloadable.json?offset='+command.offset};
+ if(action==='inbox-status'&&exact(['action','offset'])&&Number.isInteger(command.offset)&&command.offset>=0&&command.offset<=2500)
+  return {url:'/preview/inbox?offset='+command.offset};
+ if(action==='inbox-search'&&exact(['action','title'])&&typeof command.title==='string'&&command.title.length<=100)
+  return {url:'/preview/inbox-search?title='+encodeURIComponent(command.title)};
+ if(action==='inbox-scan'&&exact(['action']))return {url:'/preview/inbox',payload:command};
+ if(action==='inbox-magnets'&&exact(['action','magnets'])&&Array.isArray(command.magnets)&&command.magnets.length>=1&&command.magnets.length<=8
+    &&command.magnets.every(s=>typeof s==='string'&&s.length<=300&&s.startsWith('magnet:?xt=urn%3Abtih%3A')))
+  return {url:'/preview/inbox',payload:command};
+ if(action==='inbox-link'&&exact(['action','member','game'])&&typeof command.member==='string'&&/^[a-f0-9]{32}$/.test(command.member)&&typeof command.game==='string'&&/^\d{1,6}:\d{1,6}$/.test(command.game))
+  return {url:'/preview/inbox',payload:command};
+ if(action==='inbox-hide'&&exact(['action','member'])&&typeof command.member==='string'&&/^[a-f0-9]{32}$/.test(command.member))
+  return {url:'/preview/inbox',payload:command};
  if(action==='versions'&&exact(['action','key'])&&/^\d{1,6}:\d{1,6}$/.test(command.key))return {url:'/preview/versions?key='+command.key};
  if(action==='download'&&exact(['action','id','authorized'])&&/^[a-f0-9]{32}$/.test(command.id)&&command.authorized===true)return {url:'/preview/download',payload:{id:command.id,authorized:true}};
  if(Object.hasOwn(actionKeys,action)&&exact(actionKeys[action])&&

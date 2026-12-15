@@ -69,3 +69,21 @@ retains only short-lived ciphertext. No PC address, torrent URL, or file data
 is sent to the relay. A paired PC lets you use **Downloadable only**, choose
 versions, and manage the queue without leaving Web Library. The catalog and
 RetroAchievements settings remain independent.
+
+
+#### Torrent inbox
+
+In the hosted Web Library, open Downloads → Add Torrents. Drop .torrent
+metadata files into the **Web Library Torrent Inbox** folder on the PC and
+select **Scan PC inbox**, or paste up to eight public v1 magnet links. The
+companion only retrieves metadata for a magnet; a game transfer starts only
+after the user selects and authorizes it separately.
+
+The inbox requires exact title and console agreement for automatic matches.
+Review entries can be manually linked to an explicit game and console.
+Each version is keyed by torrent info hash, member index, full member path,
+and length; the companion rechecks all four before starting a transfer.
+Metadata has a 100-torrent / 120,000-member inbox limit, with a 64 GiB limit
+per selected imported member and a free-space check before queuing. Ordered
+supported disc sets show their member files before queueing; incomplete disc
+sets and loose cue/bin dependencies aren’t automatically queued.

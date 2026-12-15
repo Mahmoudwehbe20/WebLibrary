@@ -8,7 +8,63 @@ export class Inventory {
       "Cache-Control": "private, no-store",
       "Content-Type": "application/octet-stream",
     };
-    if (new URL(req.url).searchParams.get("slot") === "install") {
+    const url = new URL(req.url);
+    const kind = url.searchParams.get("slot");
+    const msgId = url.searchParams.get("id") || "";
+    if (kind?.startsWith("pc-")) {
+      const now = Date.now();
+      const no = (status) => new Response(null, {status,headers});
+      const message = (row) => new Response(row.bytes, {headers: {...headers,"X-WebLibrary-Job":row.id}});
+      if (kind === "pc-online") {
+        if (req.method === "PUT") {
+          const bytes = await req.arrayBuffer();
+          if (bytes.byteLength < 29 || bytes.byteLength > 2048) return no(413);
+          await this.db.put("pc-online",{id:"hello",bytes,expires:now+140000});
+          if (!(await this.db.getAlarm())) await this.db.setAlarm(now+86400000);
+          return no(204);
+        }
+        const row = await this.db.get("pc-online");
+        return row && row.expires > now ? message(row) : no(404);
+      }
+      if (kind === "pc-request") {
+        if (req.method === "GET") {
+          const row = await this.db.get("pc-request");
+          return row && row.expires > now ? message(row) : no(404);
+        }
+        const bytes = await req.arrayBuffer();
+        if (bytes.byteLength < 29 || bytes.byteLength > 4096) return no(413);
+        return await this.db.transaction(async tx => {
+          const online=await tx.get("pc-online");
+          if (!online || online.expires <= now) return no(404);
+          const row=await tx.get("pc-request");
+          if (row && row.expires > now) return no(row.id===msgId?204:409);
+          await tx.put("pc-request",{id:msgId,bytes,expires:now+50000});
+          return no(204);
+        });
+      }
+      if (kind === "pc-reply") {
+        if (req.method === "GET") {
+          const row = await this.db.get("pc-reply:"+msgId);
+          return row && row.expires>now ? message(row) : no(404);
+        }
+        const bytes = await req.arrayBuffer();
+        if (bytes.byteLength < 29 || bytes.byteLength > 115000) return no(413);
+        return await this.db.transaction(async tx => {
+          const task=await tx.get("pc-request");
+          if (!task || task.id!==msgId || task.expires<=now) return no(409);
+          const old=(await tx.get("pc-replies"))||[];
+          const replies=old.filter(x=>x.expires>now&&x.id!==msgId).slice(-2);
+          for(const r of old)if(!replies.some(k=>k.id===r.id))await tx.delete("pc-reply:"+r.id);
+          replies.push({id:msgId,expires:now+55000});
+          await tx.put("pc-reply:"+msgId,{id:msgId,bytes,expires:now+55000});
+          await tx.put("pc-replies",replies);
+          await tx.delete("pc-request");
+          return no(204);
+        });
+      }
+      return no(400);
+    }
+    if (kind === "install") {
       if (req.method === "PUT") {
         if (!(await this.db.get("inventory"))) return new Response(null, {status:404, headers});
         const bytes = await req.arrayBuffer();
@@ -44,12 +100,17 @@ export async function sync(req, env) {
     !["GET", "PUT"].includes(req.method)
   )
     return new Response(null, { status: 403 });
-  const slot = new URL(req.url).searchParams.get("slot");
-  if (slot !== null && slot !== "install") return new Response(null, {status:400});
+  const params = new URL(req.url).searchParams;
+  const slot = params.get("slot");
+  if (slot !== null && !["install","pc-online","pc-request","pc-reply"].includes(slot)) return new Response(null, {status:400});
+  const idField = params.get("id");
+  if ((slot === "pc-reply" || (slot==="pc-request" && req.method==="PUT")) && !/^[a-f0-9]{32}$/.test(idField || "")) return new Response(null,{status:400});
+  if (slot?.startsWith("pc-") && (req.headers.get("Origin") || new URL(req.url).origin) !== new URL(req.url).origin) return new Response(null,{status:403});
+  const maxBytes = slot === "pc-reply" ? 115000 : slot === "pc-online" ? 2048 : slot ? 4096 : 1500000;
   if (
     req.method === "PUT" &&
     !(
-      Number(req.headers.get("content-length")) <= (slot ? 4096 : 1500000) &&
+      Number(req.headers.get("content-length")) <= maxBytes &&
       req.headers.has("content-length")
     )
   )

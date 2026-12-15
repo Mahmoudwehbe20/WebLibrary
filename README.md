@@ -62,10 +62,10 @@ curated catalog, not a search or download feature for arbitrary ROM sites.
 
 ### PC downloads
 
-The hosted library can open your paired Windows download companion on a private
-network. Select **Downloads** in the Web Library header, or **Find on PC** in a
-Retro game's details, and enter the private address shown on your PC. The
-address is saved in this browser only. Files, queue controls, download sources,
-and pairing access stay on the PC; the public Worker does not proxy them. New
-downloads are grouped by console in RetroArch's Downloads → Web Library folder.
-The existing catalog and custom data-source setting are unchanged.
+Open **Downloads** in the hosted Web Library and enter the pairing code shown
+by the Windows PC bridge. The bridge makes outbound requests only; the browser
+and Windows companion encrypt commands and responses end to end. The relay
+retains only short-lived ciphertext. No PC address, torrent URL, or file data
+is sent to the relay. A paired PC lets you use **Downloadable only**, choose
+versions, and manage the queue without leaving Web Library. The catalog and
+RetroAchievements settings remain independent.

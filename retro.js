@@ -36,6 +36,7 @@ const Retro = (() => {
     selected = null,
     mode = "browse",
     group = "",
+    downloadableOnly = false,
     query = "",
     genre = "",
     sort = "title",
@@ -356,9 +357,19 @@ const Retro = (() => {
         ? `<button class="retro-back" data-action="back">‹ All systems</button><h2>${esc(label(selected))}</h2>`
         : `<div class="release-retro-title"><h2>Retro</h2><span>${fmt(count)} games across ${all.length} systems</span></div>`) +
       `<input id="retro-search" type="search" aria-label="Search retro games" placeholder="${selected ? "Search this system" : "Search all games or systems"}" value="${esc(query)}">
+ <label for="retro-downloadable" class="wl-retro-filter"><input id="retro-downloadable" type="checkbox" ${downloadableOnly ? "checked" : ""}> Downloadable only</label>
  <div id="retro-tools"></div><div id="retro-results"></div>
  <details class="fold"><summary>About the archive</summary><p>Hardware released before 2010, including later releases for those systems. Regional titles, compilations and some non-game releases may appear separately. Coverage and metadata vary.</p>
  <p>Catalog adapted from ${link("https://github.com/libretro/libretro-database", "Libretro Database")} under ${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")}. Box art via Libretro Thumbnails. Game descriptions via ${link("https://rawg.io/", "RAWG")} when matched.</p></details>`;
+    $("retro-downloadable").onchange = (e) => {
+      if(e.target.checked&&!window.PCDownloads?.paired()){
+        e.target.checked=false;
+        window.PCDownloads?.pair(()=>{downloadableOnly=true;layout();});
+        return;
+      }
+      downloadableOnly=e.target.checked;
+      limit=40;render();
+    };
     $("retro-search").oninput = (e) => {
       query = e.target.value;
       limit = 40;
@@ -433,6 +444,11 @@ const Retro = (() => {
     let html = "",
       matches = [];
     try {
+      if(downloadableOnly)box.innerHTML="<p>Checking downloads on your PC…</p>";
+      const ready=downloadableOnly?await window.PCDownloads.availability():null;
+      if(token!==revision)return;
+      const available=(id,i)=>ready?.[id+":"+i]||0;
+      const countLabel=(id,i)=>{const n=available(id,i);return n?" · "+n+(n===1?" download":" downloads"):"";};
       if (!selected) {
         const pool = all.filter((s) => !group || group === s.group);
         const consoles = pool.filter((s) =>
@@ -440,7 +456,7 @@ const Retro = (() => {
             q,
           ),
         );
-        html = consoles
+        html = ready ? "" : consoles
           .map((s) =>
             item(
               label(s),
@@ -449,7 +465,7 @@ const Retro = (() => {
             ),
           )
           .join("");
-        if (!q) {
+        if (!q && !ready) {
           box.innerHTML = html;
           return;
         }
@@ -460,20 +476,20 @@ const Retro = (() => {
         searchable ??= entries.map(([name]) => clean(name));
         matches = entries
           .filter(
-            ([, id], index) => ids.has(id) && searchable[index].includes(q),
+            ([, id, i], index) => ids.has(id) && searchable[index].includes(q) && (!ready || available(id,i)),
           )
-          .sort((a, b) => a[0].length - b[0].length);
+          .sort((a,b)=>q?a[0].length-b[0].length:a[0].localeCompare(b[0]));
         if (matches.length)
           html +=
             "<h3>" +
             fmt(matches.length) +
-            " matching titles</h3>" +
+            (ready?" downloadable titles</h3>":" matching titles</h3>") +
             matches
               .slice(0, limit)
               .map(([name, id, i]) =>
                 item(
                   name,
-                  (has(id, name) ? "Installed · " : "") + label(byId(id)),
+                  (has(id, name) ? "Installed · " : "") + label(byId(id)) + countLabel(id,i),
                   `data-game="${i}" data-source="${id}"`,
                 ),
               )
@@ -501,7 +517,8 @@ const Retro = (() => {
         matches = data
           .map((r, i) => [r, i])
           .filter(
-            ([r]) =>
+            ([r,i]) =>
+              (!ready||available(selected.id,i)) &&
               (!genre || r[3]?.split(" / ").includes(genre)) &&
               (!q || clean(r[0]).includes(q)),
           );
@@ -523,7 +540,7 @@ const Retro = (() => {
               return item(
                 g.name,
                 (has(selected.id, g.name) ? "Installed · " : "") +
-                  (meta || g.credits[2] || label(selected)),
+                  (meta || g.credits[2] || label(selected)) + countLabel(selected.id,i),
                 `data-game="${i}" data-source="${selected.id}"`,
                 `<span class="retro-cover">${esc(initials(g.name))}${coverBlocked(g) ? "" : gameImage(g, true)}</span>`,
               );
@@ -853,6 +870,7 @@ const Retro = (() => {
       if (d.game) {
         const game = asGame(byId(+d.source), (await rows(+d.source))[+d.game]);
         if (!b.isConnected || state.view !== "retro") return;
+        game.previewKey=d.source+":"+d.game;
         state.detailGame = game;
         renderDetail();
         $("detailbody").scrollTop = 0;

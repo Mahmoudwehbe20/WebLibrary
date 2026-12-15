@@ -1,0 +1,131 @@
+// Web Library's outbound-only PC bridge. No unauthenticated LAN listener.
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const APP='https://weblibraryy.awesomemahbvc.workers.dev';
+const LOCAL='http://127.0.0.1:8764';
+const base=path.join(process.env.LOCALAPPDATA||__dirname,'WebLibrary');
+const secretFile=path.join(base,'web-download-pair.txt');
+function readCode(){
+ fs.mkdirSync(base,{recursive:true});
+ let code;
+ try{code=fs.readFileSync(secretFile,'utf8').trim();}
+ catch(e){
+  if(e.code!=='ENOENT')throw e;
+  code=crypto.randomBytes(16).toString('hex');
+  fs.writeFileSync(secretFile,code+'\n',{flag:'wx',mode:0o600});
+ }
+ if(!/^[a-f0-9]{32}$/.test(code))throw Error('Invalid pairing code file.');
+ return code;
+}
+const hash=(s)=>crypto.createHash('sha256').update(s).digest();
+function codec(code){
+ const key=hash('wl-pc-key-v1:'+code);
+ const auth='Bearer '+hash('wl-pc-auth-v1:'+code).toString('hex');
+ const aad=(role,id)=>Buffer.from('wl-pc-v1:'+role+':'+id);
+ return {auth,
+  pack(value,role,id){
+   const iv=crypto.randomBytes(12);
+   const enc=crypto.createCipheriv('aes-256-gcm',key,iv);enc.setAAD(aad(role,id));
+   return Buffer.concat([iv,enc.update(JSON.stringify(value),'utf8'),enc.final(),enc.getAuthTag()]);
+  },
+  unpack(blob,role,id){
+   const b=Buffer.from(blob);if(b.length<29)throw Error('Incomplete encrypted message');
+   const dec=crypto.createDecipheriv('aes-256-gcm',key,b.subarray(0,12));dec.setAAD(aad(role,id));dec.setAuthTag(b.subarray(b.length-16));
+   return JSON.parse(Buffer.concat([dec.update(b.subarray(12,b.length-16)),dec.final()]).toString('utf8'));
+  }};
+}
+const actionKeys={
+ mode:['action','limit'],pause:['action','job'],resume:['action','job'],cancel:['action','job'],retry:['action','job'],
+ 'cancel-all':['action'],'clear-history':['action']
+};
+function validate(command){
+ if(!command||typeof command!=='object'||Array.isArray(command))throw Error('Invalid PC request');
+ const exact=(keys)=>Object.keys(command).sort().join(',')===keys.slice().sort().join(',');
+ const action=command.action;
+ if (action==='status'&&exact(['action']))return {url:'/preview/status'};
+ if (action==='availability'&&exact(['action']))return {url:'/retro/downloadable.json'};
+ if(action==='versions'&&exact(['action','key'])&&/^\d{1,6}:\d{1,6}$/.test(command.key))return {url:'/preview/versions?key='+command.key};
+ if(action==='download'&&exact(['action','id','authorized'])&&/^[a-f0-9]{32}$/.test(command.id)&&command.authorized===true)return {url:'/preview/download',payload:{id:command.id,authorized:true}};
+ if(Object.hasOwn(actionKeys,action)&&exact(actionKeys[action])&&
+    (action==='mode'?[1,2].includes(command.limit):('job' in command)?/^[a-f0-9]{24}$/.test(command.job):true))
+  return {url:'/preview/download',payload:command};
+ throw Error('That request is not a permitted download action.');
+}
+const delay=(ms)=>new Promise(r=>setTimeout(r,ms));
+function responseError(error){return {ok:false,error:String(error||'PC request failed.').slice(0,220)};}
+async function local(command){
+ const v=validate(command);let options={signal:AbortSignal.timeout(15000),redirect:'error'};
+ if(v.payload){
+  const session=await fetch(LOCAL+'/preview/session',{signal:AbortSignal.timeout(5000),redirect:'error'});
+  const {token}=await session.json();if(!session.ok||!/^[a-f0-9]{64}$/.test(token))throw Error('The PC queue is not running.');
+  options={...options,method:'POST',headers:{Origin:LOCAL,'Content-Type':'application/json','X-Preview-Token':token},body:JSON.stringify(v.payload)};
+ }
+ const res=await fetch(LOCAL+v.url,options);const body=await res.json();
+ if(!res.ok)return responseError(body.error);
+ const safe=v.url==='/preview/status'?{
+  ...body,jobs:body.jobs.map(j=>({...j,note:j.state==='done'?'Saved to RetroArch’s Downloads folder.':j.note})),destination:"RetroArch → Downloads → Web Library"
+ }:body;
+ return {ok:true,value:safe};
+}
+function url(slot,id){return APP+'/api/inventory?slot='+slot+(id?'&id='+id:'');}
+async function loop(){
+ const code=readCode(),cx=codec(code);
+ console.log('Web Library PC pairing code: '+code.match(/.{8}/g).join('-'));
+ const sent=new Map();let beat=0,lastWork=Date.now(),lastError=0;
+ for(;;){
+  try{
+   if(Date.now()-beat>50000){
+    const status=await fetch(LOCAL+'/preview/session',{redirect:'error',signal:AbortSignal.timeout(5000)});
+    if(!status.ok) throw Error('The PC download queue is not responding.');
+    const r=await fetch(url('pc-online'),{method:'PUT',body:cx.pack({label:'Windows PC'},'hello','hello'),headers:{Authorization:cx.auth},signal:AbortSignal.timeout(7000),redirect:'error'});
+    if(r.status!==204)throw Error('Pairing relay returned '+r.status);
+    beat=Date.now();
+   }
+   const r=await fetch(url('pc-request'),{headers:{Authorization:cx.auth},signal:AbortSignal.timeout(7000),redirect:'error'});
+   if(r.ok){
+    const id=r.headers.get('X-WebLibrary-Job')||'';
+    if(/^[a-f0-9]{32}$/.test(id)){
+     if(!sent.has(id)){
+      let result;
+      try{const req=cx.unpack(await r.arrayBuffer(),'request',id);result=await local(req);}
+      catch(e){result=responseError(e instanceof TypeError?'The PC queue is not responding.':e.message);}
+      let bytes=cx.pack(result,'reply',id);
+      if(bytes.length>115000)bytes=cx.pack(responseError('Response exceeds the private relay limit.'),'reply',id);
+      sent.set(id,bytes);
+      if(sent.size>10)sent.delete(sent.keys().next().value);
+     }
+     await fetch(url('pc-reply',id),{method:'PUT',body:sent.get(id),headers:{Authorization:cx.auth},signal:AbortSignal.timeout(7000),redirect:'error'});
+     lastWork=Date.now();
+    }
+   }
+  }catch(e){if(Date.now()-lastError>60000){console.error('PC bridge waiting: '+e.message);lastError=Date.now();}}
+  await delay(Date.now()-lastWork<90000?1800:7500);
+ }
+}
+function lock(){
+ fs.mkdirSync(base,{recursive:true});
+ const file=path.join(base,'web-download-bridge.lock');
+ for(let attempt=0;attempt<2;attempt++){
+  try{
+   fs.writeFileSync(file,String(process.pid),{flag:'wx'});
+   return ()=>{try{if(fs.readFileSync(file,'utf8')===String(process.pid))fs.unlinkSync(file);}catch{}};
+  }catch(e){
+   if(e.code!=='EEXIST')throw e;
+   const pid=Number(fs.readFileSync(file,'utf8'));
+   if(!Number.isSafeInteger(pid)||pid<1)throw Error('Invalid bridge lock.');
+   try{process.kill(pid,0);return null;}catch(error){if(error.code!=='ESRCH')return null;}
+   fs.unlinkSync(file);
+  }
+ }
+ return null;
+}
+module.exports={codec,validate};
+if(require.main===module){
+ const release=lock();
+ if(!release)console.log('Web Library PC bridge is already running.');
+ else{
+  process.on('exit',release);
+  process.on('SIGINT',()=>process.exit(0));process.on('SIGTERM',()=>process.exit(0));
+  loop().catch(e=>{console.error(e.message);process.exitCode=1;});
+ }
+}

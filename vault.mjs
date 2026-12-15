@@ -120,7 +120,8 @@ export async function sync(req, env) {
     )
   )
     return new Response(null, { status: 413 });
-  const id = env.INVENTORY.idFromName(key);
+  // Start fresh PC mailboxes for the upload protocol; old inventory/install IDs stay unchanged.
+  const id = env.INVENTORY.idFromName(slot?.startsWith("pc-") ? "pc-upload-v2:"+key : key);
   if (larger) {
     const body = await req.arrayBuffer();
     if(body.byteLength<29||body.byteLength>110000)return new Response(null,{status:413});

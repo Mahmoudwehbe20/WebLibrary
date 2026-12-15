@@ -32,7 +32,7 @@
     return JSON.parse(decoder.decode(await crypto.subtle.decrypt(meta(role,id,bytes.slice(0,12)),cx.key,bytes.slice(12))));
   }
   async function relay(cx,slot,id,body){
-    const url=new URL("/api/inventory",location.origin);url.searchParams.set("slot",slot);if(id)url.searchParams.set("id",id);if(slot==="pc-request"&&body?.byteLength>4096)url.searchParams.set("bulk","1");
+    const url=new URL("/api/inventory",location.origin);url.searchParams.set("slot",slot==="pc-request"&&body?.byteLength>4096?"pc-upload":slot);if(id)url.searchParams.set("id",id);
     return fetch(url,{method:body?"PUT":"GET",body,headers:{Authorization:cx.auth},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(11000)});
   }
   async function send(command){
@@ -41,6 +41,7 @@
     while(true){
       const r=await relay(cx,"pc-request",id,body);
       if(r.status===204)break;
+      if(r.status===413 || (r.status===400 && command.action==="upload-chunk" && body.byteLength>4096))throw Error("Upload chunk rejected by relay.");
       if(r.status===404)throw Error("PC offline or not paired. Open Web Library PC Downloads on your PC.");
       if(r.status!==409||Date.now()>deadline)throw Error("The PC is busy. Try again in a moment.");
       await wait(1100);
@@ -238,9 +239,12 @@
         let offset=begin.received;
         if(!Number.isInteger(offset)||offset<0||offset>f.size)throw Error("Invalid upload progress from the PC.");
         bar.max=f.size;bar.value=offset;
+        let chunkSize=72*1024;
         while(offset<f.size&&!uploadCanceled){
-          const end=Math.min(offset+72*1024,f.size),chunk=encodeChunk(body.subarray(offset,end));
-          const reply=await call({action:"upload-chunk",upload,offset,chunk});
+          const end=Math.min(offset+chunkSize,f.size),chunk=encodeChunk(body.subarray(offset,end));
+          let reply;
+          try{reply=await call({action:"upload-chunk",upload,offset,chunk});}
+          catch(e){if(chunkSize>2800&&e.message==="Upload chunk rejected by relay."){chunkSize=2800;continue;}throw e;}
           if(!Number.isInteger(reply.received)||reply.received<end||reply.received>f.size)throw Error("The PC did not acknowledge this file chunk.");
           offset=reply.received;bar.value=offset;
           label.textContent="Sending "+f.name+" · "+bytes(offset)+" / "+bytes(f.size);

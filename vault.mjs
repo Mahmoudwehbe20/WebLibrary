@@ -26,13 +26,13 @@ export class Inventory {
         const row = await this.db.get("pc-online");
         return row && row.expires > now ? message(row) : no(404);
       }
-      if (kind === "pc-request") {
+      if (kind === "pc-request" || kind === "pc-upload") {
         if (req.method === "GET") {
           const row = await this.db.get("pc-request");
           return row && row.expires > now ? message(row) : no(404);
         }
         const bytes = await req.arrayBuffer();
-        const max = url.searchParams.get('bulk') === '1' ? 110000 : 4096;
+        const max = kind === 'pc-upload' || req.headers.get('X-WL-PC-Bulk') === '1' || url.searchParams.get('bulk') === '1' ? 110000 : 4096;
         if (bytes.byteLength < 29 || bytes.byteLength > max) return no(413);
         return await this.db.transaction(async tx => {
           const online=await tx.get("pc-online");
@@ -103,13 +103,15 @@ export async function sync(req, env) {
     return new Response(null, { status: 403 });
   const params = new URL(req.url).searchParams;
   const slot = params.get("slot");
-  if (slot !== null && !["install","pc-online","pc-request","pc-reply"].includes(slot)) return new Response(null, {status:400});
+  if (slot !== null && !["install","pc-online","pc-request","pc-reply","pc-upload"].includes(slot)) return new Response(null, {status:400});
   const idField = params.get("id");
-  if ((slot === "pc-reply" || (slot==="pc-request" && req.method==="PUT")) && !/^[a-f0-9]{32}$/.test(idField || "")) return new Response(null,{status:400});
+  if ((slot === "pc-reply" || ((slot==="pc-request"||slot==="pc-upload") && req.method==="PUT")) && !/^[a-f0-9]{32}$/.test(idField || "")) return new Response(null,{status:400});
   if (slot?.startsWith("pc-") && (req.headers.get("Origin") || new URL(req.url).origin) !== new URL(req.url).origin) return new Response(null,{status:403});
   const bulk = params.get("bulk");
+  if (slot==="pc-upload" && req.method!=="PUT") return new Response(null,{status:405});
+  const larger = bulk==="1" || slot==="pc-upload";
   if (bulk !== null && !(slot === "pc-request" && req.method === "PUT" && bulk === "1")) return new Response(null,{status:400});
-  const maxBytes = bulk === "1" ? 110000 : slot === "pc-reply" ? 115000 : slot === "pc-online" ? 2048 : slot ? 4096 : 1500000;
+  const maxBytes = larger ? 110000 : slot === "pc-reply" ? 115000 : slot === "pc-online" ? 2048 : slot ? 4096 : 1500000;
   if (
     req.method === "PUT" &&
     !(
@@ -119,5 +121,14 @@ export async function sync(req, env) {
   )
     return new Response(null, { status: 413 });
   const id = env.INVENTORY.idFromName(key);
+  if (larger) {
+    const body = await req.arrayBuffer();
+    if(body.byteLength<29||body.byteLength>110000)return new Response(null,{status:413});
+    const headers=new Headers(req.headers);
+    headers.set("X-WL-PC-Bulk","1");
+    return env.INVENTORY.get(id).fetch(new Request(req.url,{method:"PUT",headers,body}));
+  }
+  // Do not trust a public request to declare itself an internal bulk handoff.
+  if(req.headers.has("X-WL-PC-Bulk"))return new Response(null,{status:400});
   return env.INVENTORY.get(id).fetch(req);
 }

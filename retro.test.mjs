@@ -5,7 +5,7 @@ import { achievements } from "./achievements.mjs";
 import vm from "node:vm";
 
 test("Catalog is searchable with unique, stable shelf IDs", () => {
-  const systems = JSON.parse(readFileSync("systems.json"));
+  const systems = JSON.parse(readFileSync("dist/systems.json"));
   const index = JSON.parse(readFileSync("dist/retro/search.json"));
   const ids = new Set();
   const box = { document: { addEventListener() {} } };
@@ -31,6 +31,7 @@ test("Catalog is searchable with unique, stable shelf IDs", () => {
     [83, "Ocarina of Time"],
     [39, "Pac-Man"],
     [81, "The Wind Waker"],
+    [200, "007 Legends"],
     [129, "Final Fantasy XII"],
   ])
     assert.ok(

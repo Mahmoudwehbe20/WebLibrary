@@ -58,3 +58,14 @@ checks the exact author-published release on the PC; no game archive or
 download URL travels through Web Library. If a publisher changes the file,
 the companion stops rather than accepting the changed download. This is a
 curated catalog, not a search or download feature for arbitrary ROM sites.
+
+
+### PC downloads
+
+The hosted library can open your paired Windows download companion on a private
+network. Select **Downloads** in the Web Library header, or **Find on PC** in a
+Retro game's details, and enter the private address shown on your PC. The
+address is saved in this browser only. Files, queue controls, download sources,
+and pairing access stay on the PC; the public Worker does not proxy them. New
+downloads are grouped by console in RetroArch's Downloads → Web Library folder.
+The existing catalog and custom data-source setting are unchanged.

@@ -354,7 +354,7 @@ const Retro = (() => {
     $("retro-content").innerHTML =
       (selected
         ? `<button class="retro-back" data-action="back">‹ All systems</button><h2>${esc(label(selected))}</h2>`
-        : `<div class="retro-poster"><div><h2>Retro archive</h2><span>${fmt(count)} entries<br>${all.length} systems &amp; arcades</span></div>${art}</div>`) +
+        : `<div class="release-retro-title"><h2>Retro</h2><span>${fmt(count)} games across ${all.length} systems</span></div>`) +
       `<input id="retro-search" type="search" aria-label="Search retro games" placeholder="${selected ? "Search this system" : "Search all games or systems"}" value="${esc(query)}">
  <div id="retro-tools"></div><div id="retro-results"></div>
  <details class="fold"><summary>About the archive</summary><p>Hardware released before 2010, including later releases for those systems. Regional titles, compilations and some non-game releases may appear separately. Coverage and metadata vary.</p>
@@ -805,6 +805,7 @@ const Retro = (() => {
     box.innerHTML =
       (has(g.retro, g.name) ? '<p class="installed">Installed on PC</p>' : "") +
       '<button data-action="lookup">Find achievement sets</button>';
+    window.PCDownloads?.addGameLink(box, g);
     const fallback = [
       g.name,
       g.platforms[0],

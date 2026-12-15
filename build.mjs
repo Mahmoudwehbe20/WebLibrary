@@ -5,6 +5,8 @@ for (const asset of [
   "retro.js",
   "retro.css",
   "polish.css",
+  "desktop-downloads.css",
+  "desktop-downloads.js",
   "systems.json",
   "index.html",
   "sw.js",

@@ -193,7 +193,7 @@
       view.progress.setAttribute("aria-label",filename+" progress");
       view.amount.textContent=bytes(received)+(total?" / "+bytes(total)+" · "+Math.floor(Math.min(received,total)*100/total)+"%":"")+(speed?" · "+bytes(speed)+"/s":"");
       view.peers.hidden=j.state!=="active";
-      view.peers.textContent=j.state==="active"?(j.peers||0)+" peers · "+(j.seeders||0)+" seeders"+(phase==="stalled"?" · No new data for at least 45s.":""):"";
+      view.peers.textContent=j.state==="active"&&!j.directSource?(j.peers||0)+" peers · "+(j.seeders||0)+" seeders"+(phase==="stalled"?" · No new data for at least 45s.":""):"";
       view.note.hidden=!j.note||phase==="stalled";
       view.note.textContent=view.note.hidden?"":j.note;
       const side=j.retry?"retry":openStates.has(j.state)?j.state==="paused"?"resume":j.state==="queued"||j.state==="starting"?"cancel":"pause":"none";
@@ -283,11 +283,12 @@
       if(!Array.isArray(result.versions)||!result.versions.length||result.title!==game.name){msg.textContent="No download available for this title.";return;}
       const versions=result.versions.map(v=>{
         const grouped=v.kind==="disc set";
+        const direct=(v.kind==="creator-authorized"||v.kind==="your link")&&v.source==="direct";
         const names=Array.isArray(v.files)?v.files:[];
         const files=names.filter(n=>typeof n==="string"&&n.trim());
         const complete=!grouped||(files.length>=2&&files.length===names.length&&new Set(files.map(n=>n.trim().toLowerCase())).size===files.length);
         const label=grouped&&complete&&!/\(\d+ discs?\)\s*$/i.test(v.name)?v.name+" ("+files.length+" discs)":v.name;
-        return {...v,grouped,files,label,ready:!!v.ready&&complete,reason:v.reason||(!complete?"This disc set is incomplete.":"This version is unavailable.")};
+        return {...v,grouped,direct,files,label:direct?label+" (direct download)":label,ready:!!v.ready&&complete,reason:v.reason||(!complete?"This disc set is incomplete.":"This version is unavailable.")};
       });
       const byId=new Map(versions.map(v=>[String(v.id),v]));
       const select=document.createElement("select");
@@ -300,7 +301,8 @@
         const v=byId.get(select.value);
         if(busy||!v?.ready)return;
         const action=v.grouped?"Queue all "+v.files.length+" discs for "+v.name:"Queue "+v.name;
-        if(!confirm(action+"? Continue only if you're authorized to download and share it. BitTorrent peers may see your IP."))return;
+        const warning=v.direct?"": " BitTorrent peers may see your IP.";
+        if(!confirm(action+"? Continue only if you're authorized to download it."+(v.direct?warning:" Make sure you’re also authorized to share it."+warning)))return;
         busy=true;download.disabled=true;select.disabled=true;msg.textContent="Sending to your PC.";
         try{
           await call({action:"download",id:v.id,authorized:true});
@@ -309,17 +311,26 @@
         }catch(e){msg.textContent=e.message;}
         finally{busy=false;download.disabled=!byId.get(select.value)?.ready;select.disabled=false;}
       });
+      const remove=button(container,"Remove link",async()=>{
+        const v=byId.get(select.value);
+        if(busy||v?.kind!=="your link"||!confirm("Remove this saved link? Files already downloaded stay on your PC."))return;
+        busy=true;remove.disabled=true;
+        try{await call({action:"direct-remove",key:game.previewKey,id:v.id});await listVersions(container,game);}
+        catch(e){msg.textContent=e.message;remove.disabled=false;}
+        finally{busy=false;}
+      });
       const selectedFiles=document.createElement("ol");
       selectedFiles.className="wl-inbox-files";
       container.insertBefore(selectedFiles,msg);
       const update=()=>{
         const v=byId.get(select.value);
         download.disabled=busy||!v?.ready;
+        remove.hidden=v?.kind!=="your link";remove.disabled=busy;
         download.textContent=v?.grouped&&v.files.length>=2?"Queue "+v.files.length+" discs":"Add to Downloads";
         selectedFiles.replaceChildren();
         for(const name of v?.files||[])text(selectedFiles,"li",name);
         selectedFiles.hidden=!v?.files.length;
-        msg.textContent=!v?"Choose an edition.":!v.ready?v.reason:v.grouped?v.files.length+" discs. "+bytes(v.bytes)+" total. Downloads go to your PC.":bytes(v.bytes)+" · Downloads go to your PC.";
+        msg.textContent=!v?"Choose an edition.":!v.ready?v.reason:v.grouped?v.files.length+" discs. "+bytes(v.bytes)+" total. Downloads go to your PC.":v.kind==="your link"?"Your HTTPS link. Size is checked when the download starts.":bytes(v.bytes)+(v.direct?" · Direct download to your PC.":" · Downloads go to your PC.");
       };
       select.onchange=update;update();
     }catch(e){msg.textContent=e.message;button(container,"Try again",()=>listVersions(container,game));}
@@ -368,12 +379,57 @@
     section.append(status,out);
     if(stored())lookup(false);
   }
+  function addDirectSourceForm(parent,game){
+    const title=game.name;
+    const consoleName=game.platforms?.[0]||"console "+game.previewKey.split(":")[0];
+    if(!stored()){pair(()=>{if(parent.isConnected)addDirectSourceForm(parent,game);});return;}
+    const form=document.createElement("form");
+    const field=(label,type,max,required=false)=>{
+      const wrap=text(form,"label",label,"help");
+      const input=document.createElement("input");
+      input.type=type;input.maxLength=max;input.required=required;
+      input.autocomplete="off";input.spellcheck=false;wrap.append(input);return input;
+    };
+    const intro=text(form,"p","Add a public HTTPS link you’re authorized to use for "+title+" ("+consoleName+"). This saves the source, but doesn’t start a download.","help");
+    const url=field("Public HTTPS download link","url",2048,true);
+    const filename=field("File name, with extension","text",128,true);
+    const sha=field("SHA-256 (optional)","text",64);
+    const status=text(form,"p","","help");status.setAttribute("role","status");
+    const save=button(form,"Add download link",()=>{},"wl-q-button");save.type="submit";
+    button(form,"Cancel",()=>form.remove(),"wl-q-button");
+    let busy=false;
+    form.onsubmit=async e=>{
+      e.preventDefault();if(busy)return;
+      const raw=url.value.trim(),name=filename.value.trim(),sha256=sha.value.trim().toLowerCase();
+      let link;try{link=new URL(raw);}catch{}
+      if(!link||link.protocol!=="https:"||link.username||link.password||link.hash){status.textContent="Use a public HTTPS file link without a password or fragment.";return;}
+      if(!name||name.length>128||/[<>:"/\\|?*\x00-\x1f]/.test(name)||! /\.[a-z0-9]{1,10}$/i.test(name)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)){
+        status.textContent="Enter a file name with its extension, not a folder path.";return;
+      }
+      if(sha256&&!/^[a-f0-9]{64}$/.test(sha256)){status.textContent="The SHA-256 must be 64 hexadecimal characters.";return;}
+      if(!confirm("Add "+name+" as a download source for "+title+" ("+consoleName+")? Continue only if you are authorized to use this link and the file is the right game for that console."))return;
+      busy=true;save.disabled=true;status.textContent="Checking the link on your PC.";
+      try{
+        const result=await call({action:"direct-add",key:game.previewKey,url:link.href,filename:name,sha256});
+        if(result?.ready===false||result?.ok===false){status.textContent="The PC couldn’t verify this source. Check that it’s an allowed public file link for this console.";return;}
+        url.value="";clearAvailability();
+        status.textContent="Link saved. Open Download versions to see it. Nothing started downloading.";
+        const region=parent.previousElementSibling;
+        if(region?.classList.contains("wl-pc-versions"))await listVersions(region,game);
+      }catch{status.textContent="Couldn’t save that link. Check the URL, file name, and PC connection, then try again.";}
+      finally{busy=false;save.disabled=false;}
+    };
+    parent.replaceChildren(parent.firstElementChild,form);
+    url.focus();
+  }
   function addGameLink(anchor,game){
     if(!game.previewKey)return;
     addMetadataLink(anchor,game);
     const region=document.createElement("div");region.className="wl-pc-versions";
     anchor.after(region);
     button(region,"Download versions",()=>listVersions(region,game),"wl-q-button");
+    const direct=document.createElement("div");direct.className="wl-pc-versions";region.after(direct);
+    button(direct,"Paste download link",()=>addDirectSourceForm(direct,game),"wl-q-button");
   }
   async function availability(type="all",system=""){
     system=String(system||"");

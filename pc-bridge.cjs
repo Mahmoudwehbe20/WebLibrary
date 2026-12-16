@@ -73,6 +73,10 @@ function validate(command){
   return {url:'/preview/inbox',payload:command};
  if((action==='metadata-status'||action==='metadata-refresh')&&exact(['action','key'])&&typeof command.key==='string'&&/^\d{1,6}:\d{1,6}$/.test(command.key))
   return action==='metadata-status'?{url:'/preview/metadata?key='+command.key}:{url:'/preview/metadata',payload:command};
+ if(action==='direct-add'&&exact(['action','key','url','filename','sha256'])&&typeof command.key==='string'&&/^\d{1,6}:\d{1,6}$/.test(command.key)&&typeof command.url==='string'&&command.url.length<=2048&&command.url.startsWith('https://')&&typeof command.filename==='string'&&command.filename.length<=128&&typeof command.sha256==='string'&&/^(?:[a-fA-F0-9]{64})?$/.test(command.sha256))
+  return {url:'/preview/direct-link',payload:command};
+ if(action==='direct-remove'&&exact(['action','key','id'])&&typeof command.key==='string'&&/^\d{1,6}:\d{1,6}$/.test(command.key)&&typeof command.id==='string'&&/^[a-f0-9]{32}$/.test(command.id))
+  return {url:'/preview/direct-link',payload:command};
  if(action==='versions'&&exact(['action','key'])&&/^\d{1,6}:\d{1,6}$/.test(command.key))return {url:'/preview/versions?key='+command.key};
  if(action==='download'&&exact(['action','id','authorized'])&&/^[a-f0-9]{32}$/.test(command.id)&&command.authorized===true)return {url:'/preview/download',payload:{id:command.id,authorized:true}};
  if(Object.hasOwn(actionKeys,action)&&exact(actionKeys[action])&&
@@ -90,7 +94,7 @@ function progressSnapshot(data, memory, now){
   memory.set(j.id,{bytes:j.received,state:j.state,lastData});
   const phase=j.state==='active' ?
    (j.speed>0||(prev&&j.received>prev.bytes))?'downloading':
-   now-lastData>=45000?'stalled':j.peers>0?'waiting-data':'waiting-peers':j.state;
+   now-lastData>=45000&&!j.directSource?'stalled':j.peers>0||j.directSource?'waiting-data':'waiting-peers':j.state;
   return {...j,phase,note:j.state==='done'?'Saved to the PC.':String(j.note||'').slice(0,220)};
  });
  const live=new Set(jobs.map(j=>j.id));

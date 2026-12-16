@@ -1,5 +1,5 @@
-const CACHE = "weblib-v29";
-const SHELL = ["./","./retro.js?version=23","./desktop-downloads.css?version=6","./desktop-downloads.js?version=11","./polish.css?version=16","./retro.css?version=16","./media-viewer.js?version=1","./media-viewer.css?version=1","./systems.json", "./manifest.webmanifest?version=6", "./extras.js?version=15", "./extras.css?version=5", "./wallpapers.js?version=5", "./charades.js?version=14", "./charades.css?version=8","./spectrum.js?version=10","./spectrum.css?version=10","./tournament.js?version=10","./tournament.css?version=10","./truth-dare-decks.js?version=14","./truth-dare.js?version=14","./truth-dare.css?version=14"];
+const CACHE = "weblib-v31";
+const SHELL = ["./","./retro.js?version=23","./desktop-downloads.css?version=6","./desktop-downloads.js?version=13","./polish.css?version=16","./retro.css?version=16","./media-viewer.js?version=1","./media-viewer.css?version=1","./systems.json", "./manifest.webmanifest?version=6", "./extras.js?version=15", "./extras.css?version=5", "./wallpapers.js?version=5", "./charades.js?version=14", "./charades.css?version=8","./spectrum.js?version=10","./spectrum.css?version=10","./tournament.js?version=10","./tournament.css?version=10","./truth-dare-decks.js?version=14","./truth-dare.js?version=14","./truth-dare.css?version=14"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -602,7 +602,7 @@ const Retro = (() => {
       }
       const dataPromise = rows(scope ? scope.id : "search");
       const readyPromise = byDownload
-        ? window.PCDownloads?.availability(versionType)
+        ? window.PCDownloads?.availability(versionType,selected?.id)
         : null;
       if (byDownload) box.innerHTML = '<p role="status">Checking available downloads on your PC…</p>';
       const [data, ready] = await Promise.all([dataPromise, readyPromise]);

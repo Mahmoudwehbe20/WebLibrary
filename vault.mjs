@@ -15,17 +15,6 @@ export class Inventory {
       const now = Date.now();
       const no = (status) => new Response(null, {status,headers});
       const message = (row) => new Response(row.bytes, {headers: {...headers,"X-WebLibrary-Job":row.id}});
-      if (kind === "pc-progress") {
-        if (req.method === "PUT") {
-          const bytes = await req.arrayBuffer();
-          if (bytes.byteLength < 29 || bytes.byteLength > 48000) return no(413);
-          await this.db.put("pc-progress",{id:"progress",bytes,expires:now+140000});
-          if (!(await this.db.getAlarm())) await this.db.setAlarm(now+86400000);
-          return no(204);
-        }
-        const row=await this.db.get("pc-progress");
-        return row && row.expires>now ? message(row) : no(404);
-      }
       if (kind === "pc-online") {
         if (req.method === "PUT") {
           const bytes = await req.arrayBuffer();
@@ -105,6 +94,23 @@ export class Inventory {
     await this.db.deleteAll();
   }
 }
+export class ProgressFeed {
+  constructor(state) { this.db=state.storage; }
+  async fetch(req) {
+    const headers={"Cache-Control":"private, no-store","Content-Type":"application/octet-stream"};
+    const no=(status)=>new Response(null,{status,headers});
+    if(req.method==="PUT"){
+      const bytes=await req.arrayBuffer();
+      if(bytes.byteLength<29||bytes.byteLength>48000)return no(413);
+      await this.db.put("current",{bytes,expires:Date.now()+140000});
+      if(!(await this.db.getAlarm()))await this.db.setAlarm(Date.now()+86400000);
+      return no(204);
+    }
+    const row=await this.db.get("current");
+    return row&&row.expires>Date.now()?new Response(row.bytes,{headers}):no(404);
+  }
+  async alarm(){await this.db.deleteAll();}
+}
 export async function sync(req, env) {
   const key = req.headers.get("Authorization") || "";
   if (
@@ -132,7 +138,11 @@ export async function sync(req, env) {
   )
     return new Response(null, { status: 413 });
   // Start fresh PC mailboxes for the upload protocol; old inventory/install IDs stay unchanged.
-  const id = env.INVENTORY.idFromName(slot === "pc-progress" ? "pc-progress-v1:"+key : slot?.startsWith("pc-") ? "pc-upload-v2:"+key : key);
+  if(slot === "pc-progress"){
+    if(!env.PROGRESS)return new Response(null,{status:503});
+    return env.PROGRESS.get(env.PROGRESS.idFromName(key)).fetch(req);
+  }
+  const id = env.INVENTORY.idFromName(slot?.startsWith("pc-") ? "pc-upload-v2:"+key : key);
   if (larger) {
     const body = await req.arrayBuffer();
     if(body.byteLength<29||body.byteLength>110000)return new Response(null,{status:413});

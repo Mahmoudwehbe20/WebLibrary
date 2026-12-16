@@ -1,8 +1,8 @@
 {
   "name": "weblibraryy",
   "main": "worker.mjs",
-  "durable_objects":{"bindings":[{"name":"INVENTORY","class_name":"Inventory"}]},
-  "migrations":[{"tag":"inventory-v1","new_sqlite_classes":["Inventory"]}],
+  "durable_objects":{"bindings":[{"name":"INVENTORY","class_name":"Inventory"},{"name":"PROGRESS","class_name":"ProgressFeed"}]},
+  "migrations":[{"tag":"inventory-v1","new_sqlite_classes":["Inventory"]},{"tag":"progress-v1","new_sqlite_classes":["ProgressFeed"]}],
   "compatibility_date": "2026-06-25",
   "build": { "command": "node build.mjs" },
   "assets": {

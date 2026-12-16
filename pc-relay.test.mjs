@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {randomBytes, webcrypto,createHash} from "node:crypto";
-import {Inventory,sync} from "./vault.mjs";
+import {Inventory,ProgressFeed,sync} from "./vault.mjs";
 import bridge from "./pc-bridge.cjs";
 const origin="https://weblibraryy.awesomemahbvc.workers.dev";
 function harness(){
  const mem=new Map();
  const db={get:k=>mem.get(k),put:(k,v)=>{mem.set(k,v);},delete:k=>mem.delete(k),getAlarm:()=>0,setAlarm:()=>{},transaction:async fn=>fn(db)};
  const vault=new Inventory({storage:db});
- return {mem,env:{INVENTORY:{idFromName:()=>1,get:()=>vault}}};
+ return {mem,env:{INVENTORY:{idFromName:()=>1,get:()=>vault},PROGRESS:{idFromName:()=>2,get:()=>new ProgressFeed({storage:db})}}};
 }
 const hash=s=>createHash("sha256").update(s).digest();
 const hex=b=>Buffer.from(b).toString("hex");
@@ -68,10 +68,11 @@ test("PC bridge accepts only the fixed loopback queue operations",()=>{
 
 test("progress uses a private independent mailbox and preserves the command slot",async()=>{
  const stores=new Map();
- const env={INVENTORY:{
-   idFromName:key=>key,
-   get:id=>{if(!stores.has(id)){const {env:e}=harness();stores.set(id,e.INVENTORY.get(1));}return stores.get(id);}
- }};
+ const binding=type=>({
+   idFromName:key=>type+":"+key,
+   get:id=>{if(!stores.has(id)){const {env:e}=harness();stores.set(id,e[type].get(id));}return stores.get(id);}
+ });
+ const env={INVENTORY:binding("INVENTORY"),PROGRESS:binding("PROGRESS")};
  const seq=bridge.codec(randomBytes(16).toString("hex")),id=randomBytes(16).toString("hex");
  const doReq=(slot,body,params="",host=origin)=>{
   const headers={Authorization:seq.auth,Origin:host};

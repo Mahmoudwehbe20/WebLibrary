@@ -1,5 +1,5 @@
 import {sync} from "./vault.mjs";
-export {Inventory} from "./vault.mjs";
+export {Inventory,ProgressFeed} from "./vault.mjs";
 import { achievements } from "./achievements.mjs";
 const LIST_PARAMETERS = [
   "search", "ordering", "dates", "metacritic", "genres",

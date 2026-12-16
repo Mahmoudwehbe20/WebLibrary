@@ -40,6 +40,26 @@ if (catalog[wiiUId] || systems.some(({id}) => id === wiiUId)) throw new Error("D
 const afterWii = systems.findIndex(({name}) => name === "Wii");
 if (afterWii < 0) throw new Error("Wii system missing");
 systems.splice(afterWii + 1, 0, {id:wiiUId, group:"Nintendo", name:"Wii U", sources:{[wiiUId]:"Nintendo - Wii U"}, count:wiiUTitles.length});
+// Add independently verified titles without changing existing stable row positions.
+const scout = JSON.parse(await readFile("scout-catalog.json", "utf8"));
+const approvedSystems = new Set([99]); // Philips CD-i reference coverage for this pass.
+const identities = new Map();
+const canonical = (value) => value.normalize("NFKD").toLowerCase()
+  .replace(/\p{M}/gu, "").replace(/&/g, " and ").replace(/[^\p{L}\p{N}]+/gu, " ").trim()
+  .replace(/^(?:the|a|an) /, "");
+for (const entry of scout) {
+  const {system, title, original} = entry;
+  if (!approvedSystems.has(system) || !catalog[system] || typeof title !== "string" ||
+      title.length < 2 || title.length > 180 || typeof original !== "string" ||
+      original.length < 2 || original.length > 240 || /[<>\x00-\x1f]/.test(title + original))
+    throw new Error("Invalid catalog scout entry");
+  if (!identities.has(system)) identities.set(system, new Set(catalog[system].map(([name]) => canonical(name))));
+  const seen = identities.get(system), key = canonical(title);
+  if (!key || seen.has(key)) continue;
+  seen.add(key);
+  catalog[system].push([title, original, null, null, null, null, null, null, null, system]);
+}
+for (const system of approvedSystems) systems.find(({id}) => id === system).count = catalog[system].length;
 await writeFile("dist/systems.json", JSON.stringify(systems));
 catalog[wiiUId] = wiiUTitles.map(name => [name, name, null, null, null, null, null, null, null, wiiUId]);
 const index = [];

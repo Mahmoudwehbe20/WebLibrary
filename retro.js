@@ -360,7 +360,7 @@ const Retro = (() => {
  <label for="retro-downloadable" class="wl-retro-filter"><input id="retro-downloadable" type="checkbox" ${downloadableOnly ? "checked" : ""}> Downloadable only</label>
  <div id="retro-tools"></div><div id="retro-results"></div>
  <details class="fold"><summary>About the archive</summary><p>Hardware released before 2010, including later releases for those systems, and a Wii U starter catalog. Regional titles, compilations and some non-game releases may appear separately. Coverage and metadata vary.</p>
- <p>Catalog adapted from ${link("https://github.com/libretro/libretro-database", "Libretro Database")} under ${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")}. Box art via Libretro Thumbnails. Game descriptions via ${link("https://rawg.io/", "RAWG")} when matched.</p></details>`;
+ <p>Catalog adapted from ${link("https://github.com/libretro/libretro-database", "Libretro Database")} under ${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")}. Box art via Libretro Thumbnails and ${link("https://www.gametdb.com/WiiU/", "GameTDB")} (Wii U). Game descriptions via ${link("https://rawg.io/", "RAWG")} when matched.</p></details>`;
     $("retro-downloadable").onchange = (e) => {
       if(e.target.checked&&!window.PCDownloads?.paired()){
         e.target.checked=false;
@@ -398,6 +398,7 @@ const Retro = (() => {
       esrb,
       region,
       src,
+      coverCode,
     ] = row;
     // Deterministic numeric shelf IDs, separate from RAWG and starter IDs.
     let hash = 2166136261;
@@ -405,7 +406,10 @@ const Retro = (() => {
     const id = -(s.id * 4294967296 + (hash >>> 0));
     const repo = s.sources[src].replaceAll(" ", "_");
     const file = encodeURIComponent(original.replace(/[&*/:`<>?\\|"]/g, "_"));
-    const image = s.name === "Wii U" ? null :
+    const image = s.id === 200
+      ? (typeof coverCode === "string" && /^(US|EN|AU|JA)\/[A-Z0-9]{4,6}$/.test(coverCode)
+        ? "https://art.gametdb.com/wiiu/cover3D/" + coverCode + ".png" : null)
+      :
       "https://raw.githubusercontent.com/libretro-thumbnails/" +
       encodeURIComponent(repo) +
       "/master/Named_Boxarts/" +

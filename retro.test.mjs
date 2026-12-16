@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { achievements } from "./achievements.mjs";
 import vm from "node:vm";
 
+const nameIsMarioKart = name => name.toLowerCase() === "mario kart 8";
+
 test("Catalog is searchable with unique, stable shelf IDs", () => {
   const systems = JSON.parse(readFileSync("dist/systems.json"));
   const index = JSON.parse(readFileSync("dist/retro/search.json"));
@@ -24,6 +26,7 @@ test("Catalog is searchable with unique, stable shelf IDs", () => {
       assert.ok(Number.isSafeInteger(g.id) && !ids.has(g.id), g.name);
       ids.add(g.id);
       assert.ok(s.sources[row[9]]);
+      if(s.id===200 && nameIsMarioKart(g.name)) assert.equal(g.image,"https://art.gametdb.com/wiiu/cover3D/US/AMKE01.png");
     }
   }
   assert.equal(ids.size, index.length);

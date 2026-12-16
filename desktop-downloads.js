@@ -228,14 +228,14 @@
     function draw(data){
       if(!section.isConnected||data.title!==game.name)return;
       out.replaceChildren();
-      if(typeof data.cover==="string" && data.cover.startsWith("https://raw.githubusercontent.com/libretro-thumbnails/") && data.cover!==game.image){
+      if(typeof data.cover==="string" && (data.cover.startsWith("https://raw.githubusercontent.com/libretro-thumbnails/") || /^https:\/\/art\.gametdb\.com\/wiiu\/cover3D\/(US|EN|AU|JA)\/[A-Z0-9]{4,6}\.png$/.test(data.cover)) && data.cover!==game.image){
         const img=document.createElement("img");img.src=data.cover;img.alt=game.name+" cover";img.width=112;img.loading="lazy";out.append(img);
       }
       const fieldNames=Object.keys(labels).filter(k=>data.details?.[k]);
       if(fieldNames.length)text(out,"p",fieldNames.map(k=>labels[k]+": "+data.details[k]).join(" · "),"wl-q-help");
       if(data.details?.description)text(out,"p",data.details.description,"wl-q-help");
       if(data.detailsAdded?.length)text(out,"p","Additional details from the local Libretro database.","wl-q-help");
-      const coverText=data.coverStatus==="verified"?"Cover verified":data.coverStatus==="missing"?"No exact cover found in Libretro":"Cover not verified yet";
+      const coverText=data.coverStatus==="verified"?"Cover verified":data.coverStatus==="missing"?"No exact cover found in the checked sources":"Cover not verified yet";
       status.textContent=coverText+(data.missingDetails?.length?" · Some details still missing.":".");
     }
     const lookup=async(force)=>{

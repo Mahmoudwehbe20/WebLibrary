@@ -61,7 +61,16 @@ for (const entry of scout) {
 }
 for (const system of approvedSystems) systems.find(({id}) => id === system).count = catalog[system].length;
 await writeFile("dist/systems.json", JSON.stringify(systems));
-catalog[wiiUId] = wiiUTitles.map(name => [name, name, null, null, null, null, null, null, null, wiiUId]);
+const wiiUReleaseInfo = JSON.parse(await readFile("wiiu-release-info.json", "utf8"));
+const wiiUText = value => typeof value === "string" && value.length <= 160 ? value : null;
+catalog[wiiUId] = wiiUTitles.map(name => {
+  const info = Object.hasOwn(wiiUReleaseInfo, name) ? wiiUReleaseInfo[name] : {};
+  const cover = typeof info.cover === "string" && /^(US|EN|AU|JA)\/[A-Z0-9]{4,6}$/.test(info.cover) ? info.cover : null;
+  return [name, name, Number.isInteger(info.year) ? info.year : null,
+    wiiUText(info.genre)?.split(",").map(s=>s.trim()).join(" / ") || null,
+    wiiUText(info.developer), wiiUText(info.publisher), Number.isInteger(info.players) ? info.players : null,
+    wiiUText(info.rating), null, wiiUId, cover];
+});
 const index = [];
 for (const [id, rows] of Object.entries(catalog)) {
   await writeFile("dist/retro/" + id + ".json", JSON.stringify(rows));

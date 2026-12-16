@@ -39,7 +39,16 @@ const Retro = (() => {
     downloadableOnly = false,
     query = "",
     genre = "",
-    sort = "title",
+    sort = "relevance",
+    versionType = "all",
+    multipleVersions = false,
+    playersFilter = "",
+    regionFilter = "",
+    eraFilter = "",
+    onlyInstalled = false,
+    browseAll = false,
+    toolsOpen = false,
+    facetScope = "",
     limit = 40,
     revision = 0,
     user = "",
@@ -357,34 +366,165 @@ const Retro = (() => {
         ? `<button class="retro-back" data-action="back">‹ All systems</button><h2>${esc(label(selected))}</h2>`
         : `<div class="release-retro-title"><h2>Retro</h2><span>${fmt(count)} games across ${all.length} systems</span></div>`) +
       `<input id="retro-search" type="search" aria-label="Search retro games" placeholder="${selected ? "Search this system" : "Search all games or systems"}" value="${esc(query)}">
- <label for="retro-downloadable" class="wl-retro-filter"><input id="retro-downloadable" type="checkbox" ${downloadableOnly ? "checked" : ""}> Downloadable only</label>
  <div id="retro-tools"></div><div id="retro-results"></div>
  <details class="fold"><summary>About the archive</summary><p>Hardware released before 2010, including later releases for those systems, and a Wii U starter catalog. Regional titles, compilations and some non-game releases may appear separately. Coverage and metadata vary.</p>
  <p>Catalog adapted from ${link("https://github.com/libretro/libretro-database", "Libretro Database")} under ${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")}. Box art via Libretro Thumbnails and ${link("https://www.gametdb.com/WiiU/", "GameTDB")} (Wii U). Game descriptions via ${link("https://rawg.io/", "RAWG")} when matched.</p></details>`;
-    $("retro-downloadable").onchange = (e) => {
-      if(e.target.checked&&!window.PCDownloads?.paired()){
-        e.target.checked=false;
-        window.PCDownloads?.pair(()=>{downloadableOnly=true;layout();});
-        return;
-      }
-      downloadableOnly=e.target.checked;
-      limit=40;render();
-    };
     $("retro-search").oninput = (e) => {
       query = e.target.value;
       limit = 40;
       render();
     };
-    if (!selected) {
-      $("retro-tools").innerHTML =
-        `<select aria-label="Filter systems" id="retro-group"><option value="">All systems</option>${[...new Set(all.map((s) => s.group))].map((g) => `<option ${group === g ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>`;
-      $("retro-group").onchange = (e) => {
-        group = e.target.value;
-        limit = 40;
-        render();
-      };
-    }
+    optionsPanel();
     render();
+  }
+  const SORTS = [
+    ["relevance", "Best match"], ["title", "Title: A to Z"], ["title-desc", "Title: Z to A"],
+    ["new", "Newest releases"], ["old", "Oldest releases"], ["players-desc", "Most players"],
+    ["players-asc", "Fewest players"], ["downloads", "Most download versions"],
+  ];
+  const TYPES = [
+    ["all", "Any version"], ["edition", "Standard edition"], ["translation", "Translation or undub"],
+    ["hack", "Hack or mod"], ["revision", "Revision"], ["prototype", "Prototype or demo"], ["dlc", "Includes DLC"],
+    ["multi-disc", "Multi-disc"], ["format-chd", "Format: CHD"], ["format-iso", "Format: ISO"],
+    ["format-wua", "Format: WUA"], ["format-zip", "Format: ZIP"], ["format-7z", "Format: 7Z"],
+    ["format-rom", "Format: cartridge ROM"],
+  ];
+  const PLAYER_OPTIONS = [["", "Any player count"], ["1", "1 player"], ["2", "Up to 2 players"],
+    ["3-4", "Up to 3 or 4 players"], ["5+", "Up to 5 or more players"], ["unknown", "Not listed"]];
+  const ERAS = [["", "Any year"], ["pre1980", "Before 1980"], ["1980", "1980s"], ["1990", "1990s"],
+    ["2000", "2000s"], ["2010", "2010s"], ["2020", "2020 or newer"], ["unknown", "Not listed"]];
+  const availableNeeded = () => downloadableOnly || versionType !== "all" || multipleVersions || sort === "downloads";
+  const filterCount = () => Number(downloadableOnly) + Number(versionType !== "all") + Number(multipleVersions) +
+    Number(Boolean(playersFilter)) + Number(Boolean(regionFilter)) + Number(Boolean(genre)) +
+    Number(Boolean(eraFilter)) + Number(onlyInstalled);
+  const listTitles = (q) => selected || browseAll || q || filterCount() || sort !== "relevance";
+  const facets = (value) => typeof value === "string" ? value.split(/\s+\/\s+|,\s*/).map(v => v.trim()).filter(Boolean) : [];
+  const asNumber = (v) => Number.isFinite(+v) && +v > 0 ? +v : 0;
+  const playerMatches = (v, target) => {
+    const n = asNumber(v);
+    if (!target) return true;
+    if (target === "unknown") return !n;
+    if (target === "3-4") return n >= 3 && n <= 4;
+    if (target === "5+") return n >= 5;
+    return n === +target;
+  };
+  const yearMatches = (v, target) => {
+    const n = asNumber(v);
+    if (!target) return true;
+    if (target === "unknown") return !n;
+    if (target === "pre1980") return n > 0 && n < 1980;
+    if (target === "2020") return n >= 2020;
+    return n >= +target && n < +target + 10;
+  };
+  function optionField(id, label, choices, value) {
+    return `<label class="retro-option" for="${id}"><span>${label}</span><select id="${id}">${choices.map(([v,t]) =>
+      `<option value="${esc(v)}" ${value===v?"selected":""}>${esc(t)}</option>`).join("")}</select></label>`;
+  }
+  function toggleField(id, label, checked) {
+    return `<label class="retro-toggle" for="${id}"><input id="${id}" type="checkbox" ${checked?"checked":""}> ${label}</label>`;
+  }
+  function updateFilterLabel() {
+    const n = filterCount();
+    $("retro-filter-count").textContent = n ? ` (${n})` : "";
+    $("retro-reset-filters").hidden = !n && sort === "relevance" && !browseAll;
+  }
+  function clearFilters() {
+    genre = regionFilter = playersFilter = eraFilter = "";
+    downloadableOnly = multipleVersions = onlyInstalled = browseAll = false;
+    versionType = "all"; sort = "relevance"; limit = 40;
+    layout();
+  }
+  function optionsPanel() {
+    $("retro-tools").innerHTML =
+      `<div class="retro-order">${!selected ? optionField("retro-group", "Systems", [["","All systems"],...[...new Set(all.map(s=>s.group))].map(g=>[g,g])],group) : ""}
+      ${optionField("retro-sort", "Sort", SORTS, sort)}</div>
+      <div class="retro-download-quick">${toggleField("retro-downloadable","Downloadable only",downloadableOnly)}</div>
+      <details class="retro-options" id="retro-filter-panel" ${toolsOpen?"open":""}>
+        <summary>Filters<span id="retro-filter-count"></span></summary>
+        <div class="retro-options-grid">
+        ${optionField("retro-version-type","Download version",TYPES,versionType)}
+        ${optionField("retro-players","Max players",PLAYER_OPTIONS,playersFilter)}
+        ${optionField("retro-genre","Genre",[["","All genres"]],genre)}
+        ${optionField("retro-region","Region",[["","All regions"]],regionFilter)}
+        ${optionField("retro-era","Release",ERAS,eraFilter)}
+        </div>
+        <div class="retro-toggles">
+        ${toggleField("retro-multiple-versions","Multiple download versions",multipleVersions)}
+        ${toggleField("retro-installed-only","Installed on PC",onlyInstalled)}
+        </div>
+      </details>
+      <div class="retro-view-controls">
+        ${selected ? "" : '<button type="button" class="retro-plain" data-action="browse-all">' + (browseAll ? "Browse systems" : "Browse all games") + "</button>"}
+        <button type="button" class="retro-plain" id="retro-reset-filters" data-action="reset-filters">Reset filters</button>
+      </div>`;
+    const tool = $("retro-tools");
+    $("retro-filter-panel").ontoggle = (e) => {
+      toolsOpen = e.target.open;
+      if(toolsOpen) updateCatalogFacets();
+    };
+    const get = {
+      "retro-group": [() => group, v => { group = v; }],
+      "retro-sort": [() => sort, v => { sort = v; }],
+      "retro-version-type": [() => versionType, v => { versionType = v; }],
+      "retro-players": [() => playersFilter, v => { playersFilter = v; }],
+      "retro-genre": [() => genre, v => { genre = v; }],
+      "retro-region": [() => regionFilter, v => { regionFilter = v; }],
+      "retro-era": [() => eraFilter, v => { eraFilter = v; }],
+      "retro-downloadable": [() => downloadableOnly, v => { downloadableOnly = v; }],
+      "retro-multiple-versions": [() => multipleVersions, v => { multipleVersions = v; }],
+      "retro-installed-only": [() => onlyInstalled, v => { onlyInstalled = v; }]
+    };
+    tool.onchange = (event) => {
+      const el = event.target, flag = el.type === "checkbox", handler = get[el.id];
+      if (!handler) return;
+      const [previous, assign] = handler, old = previous(), next = flag ? el.checked : el.value;
+      assign(next);
+      if (availableNeeded() && !window.PCDownloads?.paired()) {
+        assign(old);
+        if (flag) el.checked = old; else el.value = old;
+        if (window.PCDownloads?.pair) window.PCDownloads.pair(() => { assign(next); limit = 40; layout(); });
+        return;
+      }
+      if(el.id==="retro-group") facetScope = "";
+      limit = 40; updateFilterLabel(); render();
+    };
+    facetScope = "";
+    updateFilterLabel();
+  }
+  function setFacetFields(scope, data, genreIndex, regionIndex) {
+    if (facetScope === scope) return;
+    facetScope = scope;
+    for (const [id, index, selectedValue, prompt] of [
+      ["retro-genre", genreIndex, genre, "All genres"], ["retro-region", regionIndex, regionFilter, "All regions"]
+    ]) {
+      const field = $(id);
+      if (!field) continue;
+      const values = new Set();
+      for (const r of data) for (const v of facets(r[index])) values.add(v);
+      if (selectedValue && selectedValue !== "~unknown") values.add(selectedValue);
+      const sorted = [...values].sort((a,b)=>a.localeCompare(b));
+      field.innerHTML = `<option value="">${prompt}</option>` +
+        sorted.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("") +
+        '<option value="~unknown">Not listed</option>';
+      field.value = selectedValue;
+    }
+  }
+  const matchesFacet = (v, selectedValue) => !selectedValue || (selectedValue === "~unknown" ? !facets(v).length : facets(v).includes(selectedValue));
+  function compareTitles(a, b, q) {
+    const cmp = a.name.localeCompare(b.name) || a.id - b.id || a.i - b.i;
+    const knownAsc = (field) => (asNumber(a[field]) || Infinity) - (asNumber(b[field]) || Infinity);
+    const knownDesc = (field) => asNumber(b[field]) - asNumber(a[field]);
+    const rank = (m) => m.normalized === q ? 0 : m.normalized.startsWith(q) ? 1 : 2;
+    switch(sort) {
+      case "title-desc": return -cmp;
+      case "new": return knownDesc("year") || cmp;
+      case "old": return knownAsc("year") || cmp;
+      case "players-desc": return knownDesc("players") || cmp;
+      case "players-asc": return knownAsc("players") || cmp;
+      case "downloads": return b.n-a.n || cmp;
+      case "relevance": return q ? rank(a)-rank(b) || a.name.length-b.name.length || cmp : cmp;
+      default: return cmp;
+    }
   }
   function asGame(s, row) {
     const [
@@ -442,125 +582,108 @@ const Retro = (() => {
   }
   async function render() {
     if (mode !== "browse" || !$("retro-results")) return;
-    const token = ++revision,
-      box = $("retro-results"),
-      q = clean(query);
-    let html = "",
-      matches = [];
+    const token = ++revision, box = $("retro-results"), q = clean(query);
+    const scope = selected, currentGroup = group;
+    const pool = all.filter((s) => !currentGroup || currentGroup === s.group);
+    const ids = new Set(pool.map((s) => s.id));
+    const showTitles = listTitles(q);
     try {
-      if(downloadableOnly)box.innerHTML="<p>Checking downloads on your PC…</p>";
-      const ready=downloadableOnly?await window.PCDownloads.availability():null;
-      if(token!==revision)return;
-      const available=(id,i)=>ready?.[id+":"+i]||0;
-      const countLabel=(id,i)=>{const n=available(id,i);return n?" · "+n+(n===1?" download":" downloads"):"";};
-      if (!selected) {
-        const pool = all.filter((s) => !group || group === s.group);
-        const consoles = pool.filter((s) =>
-          clean(s.name + s.group + Object.values(s.sources).join("")).includes(
-            q,
-          ),
-        );
-        html = ready ? "" : consoles
-          .map((s) =>
-            item(
-              label(s),
-              s.group + " · " + fmt(s.count) + " entries",
-              'data-system="' + s.id + '"',
-            ),
-          )
-          .join("");
-        if (!q && !ready) {
-          box.innerHTML = html;
-          return;
-        }
-        box.innerHTML = html + "<p>Searching titles…</p>";
-        const entries = await rows("search");
-        if (token !== revision) return;
-        const ids = new Set(pool.map((s) => s.id));
-        searchable ??= entries.map(([name]) => clean(name));
-        matches = entries
-          .filter(
-            ([, id, i], index) => ids.has(id) && searchable[index].includes(q) && (!ready || available(id,i)),
-          )
-          .sort((a,b)=>q?a[0].length-b[0].length:a[0].localeCompare(b[0]));
-        if (matches.length)
-          html +=
-            "<h3>" +
-            fmt(matches.length) +
-            (ready?" downloadable titles</h3>":" matching titles</h3>") +
-            matches
-              .slice(0, limit)
-              .map(([name, id, i]) =>
-                item(
-                  name,
-                  (has(id, name) ? "Installed · " : "") + label(byId(id)) + countLabel(id,i),
-                  `data-game="${i}" data-source="${id}"`,
-                ),
-              )
-              .join("");
-      } else {
-        const data = await rows(selected.id);
-        if (token !== revision) return;
-        if (!$("retro-genre")) {
-          const genres = [
-            ...new Set(data.flatMap((r) => r[3]?.split(" / ") || [])),
-          ].sort();
-          $("retro-tools").innerHTML =
-            `<select aria-label="Genre" id="retro-genre"><option value="">All genres</option>${genres.map((g) => `<option>${esc(g)}</option>`).join("")}</select>
- <select aria-label="Sort games" id="retro-sort"><option value="title">Title A–Z</option><option value="new">Newest</option><option value="old">Oldest</option></select>`;
-          $("retro-genre").value = genre;
-          $("retro-sort").value = sort;
-          $("retro-genre").disabled = !genres.length;
-          $("retro-tools").onchange = () => {
-            genre = $("retro-genre").value;
-            sort = $("retro-sort").value;
-            limit = 40;
-            render();
-          };
-        }
-        matches = data
-          .map((r, i) => [r, i])
-          .filter(
-            ([r,i]) =>
-              (!ready||available(selected.id,i)) &&
-              (!genre || r[3]?.split(" / ").includes(genre)) &&
-              (!q || clean(r[0]).includes(q)),
-          );
-        if (sort !== "title")
-          matches.sort(([a], [b]) =>
-            sort === "new"
-              ? (b[2] || 0) - (a[2] || 0)
-              : (a[2] || 9999) - (b[2] || 9999),
-          );
-        html =
-          `<p>${fmt(matches.length)} entries</p>` +
-          matches
-            .slice(0, limit)
-            .map(([r, i]) => {
-              const g = asGame(selected, r);
-              const meta = [g.year, g.genres[0], g.credits[0] || g.credits[1]]
-                .filter(Boolean)
-                .join(" · ");
-              return item(
-                g.name,
-                (has(selected.id, g.name) ? "Installed · " : "") +
-                  (meta || g.credits[2] || label(selected)) + countLabel(selected.id,i),
-                `data-game="${i}" data-source="${selected.id}"`,
-                `<span class="retro-cover">${esc(initials(g.name))}${coverBlocked(g) ? "" : gameImage(g, true)}</span>`,
-              );
-            })
-            .join("");
+      const byDownload = availableNeeded();
+      const filteredByDownload = downloadableOnly || versionType !== "all" || multipleVersions;
+      let consolesHtml = "";
+      if (!scope && !filterCount() && !browseAll && sort === "relevance") {
+        consolesHtml = pool.filter(s => clean(s.name+s.group+Object.values(s.sources).join("")).includes(q))
+          .map(s => item(label(s), s.group + " · " + fmt(s.count) + " entries", `data-system="${s.id}"`)).join("");
       }
-      box.innerHTML =
-        (html || "<p>No matches. Try a shorter title or change systems.</p>") +
-        (matches.length > limit
-          ? '<button class="retro-more" data-action="more">Show more</button>'
-          : "");
+      if (!showTitles) {
+        box.innerHTML = consolesHtml || "<p>No systems match this filter.</p>";
+        if (toolsOpen) updateCatalogFacets(token);
+        return;
+      }
+      const dataPromise = rows(scope ? scope.id : "search");
+      const readyPromise = byDownload
+        ? window.PCDownloads?.availability(versionType)
+        : null;
+      if (byDownload) box.innerHTML = '<p role="status">Checking available downloads on your PC…</p>';
+      const [data, ready] = await Promise.all([dataPromise, readyPromise]);
+      if (token !== revision) return;
+      if (byDownload && (!ready || typeof ready !== "object")) throw Error("Connect your PC to view available downloads.");
+      const count = (s,i) => Number(ready?.[s+":"+i] || 0);
+      if (scope) setFacetFields("s:"+scope.id,data,3,8);
+      else setFacetFields("g:"+currentGroup,currentGroup ? data.filter(r=>ids.has(r[1])) : data,4,6);
+      const matches = [];
+      if (!scope && (!searchable || searchable.entries !== data))
+        searchable = {entries:data, names:data.map(([name])=>clean(name))};
+      for (let index=0; index<data.length; index++) {
+        const r=data[index], name=r[0], id=scope ? scope.id : r[1], i=scope ? index : r[2];
+        if (!scope && !ids.has(id)) continue;
+        const normalized = scope ? clean(name) : searchable.names[index];
+        if (q && !normalized.includes(q)) continue;
+        const n=count(id,i);
+        if (filteredByDownload && n < (multipleVersions ? 2 : 1)) continue;
+        const rowGenre=r[scope?3:4], region=r[scope?8:6], year=r[scope?2:3], players=r[scope?6:5];
+        if (!matchesFacet(rowGenre,genre) || !matchesFacet(region,regionFilter) ||
+            !yearMatches(year,eraFilter) || !playerMatches(players,playersFilter) ||
+            (onlyInstalled && !has(id,name))) continue;
+        matches.push({name,id,i,normalized,n,year,players,rowGenre,region,detail:scope?r:null});
+      }
+      matches.sort((a,b)=>compareTitles(a,b,q));
+      let html=consolesHtml;
+      if(matches.length)html+=`<h3>${fmt(matches.length)} ${filteredByDownload?"downloadable games":"games"}</h3>`+
+        matches.slice(0,limit).map(m=>{
+          const system=scope || byId(m.id);
+          if (!system) return "";
+          const meta = [m.year,facets(m.rowGenre)[0],asNumber(m.players)===1?"1 player":asNumber(m.players)?`Up to ${m.players} player${+m.players===1?"":"s"}`:"",m.n?`${m.n} download version${m.n===1?"":"s"}`:""].filter(Boolean);
+          if (!scope) meta.unshift(label(system));
+          if (!meta.length) meta.push(m.region || label(system));
+          if (has(m.id,m.name)) meta.unshift("Installed");
+          let extra="";
+          if (scope && m.detail) {
+            const g=asGame(system,m.detail);
+            extra=`<span class="retro-cover">${esc(initials(g.name))}${coverBlocked(g) ? "" : gameImage(g,true)}</span>`;
+          }
+          return item(m.name,meta.join(" · "),`data-game="${m.i}" data-source="${m.id}"`,extra);
+        }).join("");
+      else html+='<p>No games match these options.</p>';
+      if(matches.length>limit)html+='<button class="retro-more" data-action="more">Show more</button>';
+      box.innerHTML=html;
     } catch (e) {
-      if (token === revision)
-        box.innerHTML =
-          esc(e.message) + ' <button data-action="retry">Retry</button>';
+      if (token===revision) box.innerHTML=`<p>${esc(e.message)}</p><button data-action="retry">Try again</button>`;
     }
+  }
+  async function updateCatalogFacets(token=revision) {
+    if (mode!=="browse" || !$("retro-filter-panel")) return;
+    const scope=selected, selectedGroup=group;
+    try {
+      const data=await rows(scope?scope.id:"search");
+      if(token!==revision) return;
+      const ids=new Set(all.filter(s=>!selectedGroup || s.group===selectedGroup).map(s=>s.id));
+      if(scope)setFacetFields("s:"+scope.id,data,3,8);
+      else setFacetFields("g:"+selectedGroup,selectedGroup?data.filter(r=>ids.has(r[1])):data,4,6);
+    } catch { /* The normal results loader handles fetch failures. */ }
+  }
+  async function resolveGame(previewKey) {
+    const match = /^(\d{1,6}):(\d{1,7})$/.exec(String(previewKey));
+    if(!match) return null;
+    if(!all.length) all = await systems();
+    const id=+match[1], index=+match[2], system=byId(id);
+    if(!system || index>=system.count) return null;
+    const row=(await rows(id))[index];
+    if(!row) return null;
+    return {...asGame(system,row), previewKey:`${id}:${index}`};
+  }
+  function showGame(game) {
+    state.detailGame=game;
+    renderDetail();
+    $("detailbody").scrollTop=0;
+    showSheet("detailsheet");
+    return game;
+  }
+  async function openGame(previewKey) {
+    const game=await resolveGame(previewKey);
+    if(!game) return null;
+    if(state.view!=="retro") { mode="browse"; setView("retro"); }
+    return showGame(game);
   }
   async function account() {
     const box = $("retro-content");
@@ -854,8 +977,7 @@ const Retro = (() => {
     load();
   }
   function reset() {
-    genre = "";
-    sort = "title";
+    genre = regionFilter = "";
     query = "";
     limit = 40;
     layout();
@@ -872,13 +994,9 @@ const Retro = (() => {
         return;
       }
       if (d.game) {
-        const game = asGame(byId(+d.source), (await rows(+d.source))[+d.game]);
-        if (!b.isConnected || state.view !== "retro") return;
-        game.previewKey=d.source+":"+d.game;
-        state.detailGame = game;
-        renderDetail();
-        $("detailbody").scrollTop = 0;
-        showSheet("detailsheet");
+        const game = await resolveGame(d.source+":"+d.game);
+        if (!game || !b.isConnected || state.view !== "retro") return;
+        showGame(game);
         return;
       }
       if (d.set) {
@@ -888,6 +1006,15 @@ const Retro = (() => {
       switch (d.action) {
         case "retry":
           open();
+          break;
+        case "browse-all":
+          if (browseAll) { query = ""; clearFilters(); break; }
+          browseAll = true;
+          limit = 40;
+          layout();
+          break;
+        case "reset-filters":
+          clearFilters();
           break;
         case "back":
           selected = null;
@@ -932,5 +1059,5 @@ const Retro = (() => {
       alert(e.message);
     }
   });
-  return { open, metadata, links, details, repaint: render };
+  return { open, resolveGame, openGame, metadata, links, details, repaint: render };
 })();

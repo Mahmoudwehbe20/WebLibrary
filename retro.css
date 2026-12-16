@@ -333,3 +333,26 @@ nav button {
 #view-retro .retro-line:is(:hover, :focus-visible) {
   background: var(--elev);
 }
+
+/* Compact catalog controls; cover art stays the strongest visual element. */
+#view-retro #retro-tools {display:grid;gap:8px;margin:0 0 12px;}
+#view-retro .retro-order {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end;
+  gap:8px 12px; margin:5px 0 0;
+}
+#view-retro .retro-option {display:grid; min-width:0; gap:4px; font-size:.82rem;}
+#view-retro .retro-option select {margin:0; min-width:0; width:100%; min-height:42px; font:inherit;}
+#view-retro .retro-options {border:1px solid #80808040; border-radius:12px; padding:0 12px;}
+#view-retro .retro-options summary {cursor:pointer; color:inherit; font-weight:600; padding:12px 0;}
+#view-retro .retro-options summary span {opacity:.65; font-weight:400;}
+#view-retro .retro-options-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 12px;}
+#view-retro .retro-toggles {display:flex; flex-wrap:wrap; gap:4px 16px; padding:10px 0;}
+#view-retro .retro-toggle {display:inline-flex; min-height:42px; align-items:center; gap:7px; font-size:.85rem;}
+#view-retro .retro-toggle input {width:17px; height:17px; margin:0; flex:none;}
+#view-retro .retro-view-controls {display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px;}
+#view-retro button.retro-plain {border:0; background:none; padding:4px 2px; min-height:38px; color:inherit; text-decoration:underline; text-underline-offset:3px;}
+#view-retro button.retro-plain[hidden] {display:none;}
+@media(min-width:680px){
+  #view-retro .retro-options-grid {grid-template-columns:repeat(3,minmax(0,1fr));}
+  #view-retro .retro-order {grid-template-columns:repeat(2,minmax(0,220px));}
+}

@@ -48,3 +48,38 @@
 .wl-inbox-files{flex-basis:100%;overflow-wrap:anywhere}.wl-inbox-files:empty{display:none}
 
 #wl-inbox-files{display:block;margin-top:.45rem;width:100%;box-sizing:border-box}#wl-inbox-upload-progress:not([hidden]){display:block;width:100%;accent-color:var(--sage)}
+
+/* Download cards use one calm surface. Only the Add action gets the accent. */
+#wl-q-screen{overscroll-behavior:contain}
+#wl-q-screen .wl-q-inner{padding:clamp(14px,4vw,22px)}
+#wl-q-screen .wl-q-title{align-items:center}
+#wl-q-screen .wl-q-button,#wl-q-screen select{min-height:44px}
+#wl-q-screen .wl-q-toolbar{gap:10px 14px;margin-top:14px}
+.wl-q-mode-label{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 8px}
+.wl-q-toolbar .wl-q-primary{background:var(--sage);color:var(--accent-fg);border-color:var(--sage)}
+.wl-q-options{margin:9px 0 12px}
+.wl-q-options summary{display:list-item;width:max-content;max-width:100%;padding:7px 2px;cursor:pointer;color:var(--muted);font:600 13px system-ui}
+#wl-q-status:empty,#wl-q-freshness:empty{display:none}
+#wl-q-freshness{font-variant-numeric:tabular-nums;margin:8px 0}
+.wl-q-empty{border-block-start:1px solid var(--line);padding-block:20px;color:var(--muted)}
+#wl-q-rows .wl-q-row{display:flex;align-items:flex-start;gap:12px;padding:13px 0;margin:0;border:0;border-top:1px solid var(--line);border-radius:0}
+.wl-q-body{flex:1;min-width:0}
+.wl-q-art{width:54px;flex:0 0 54px}
+.wl-q-art[hidden],.wl-q-job-actions[hidden]{display:none}
+.wl-q-cover-button{display:block;width:100%;padding:0;background:transparent;border:0;border-radius:5px;cursor:zoom-in}
+.wl-q-cover-button img{display:block;width:100%;aspect-ratio:2/3;object-fit:contain;border-radius:5px}
+.wl-q-jobhead{display:flex;align-items:flex-start;justify-content:space-between;gap:6px 12px}
+.wl-q-game{min-width:0;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.wl-q-game-link{font:inherit;text-align:left;color:var(--text);border:0;background:transparent;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.wl-q-game-link:hover,.wl-q-game-link:focus-visible{color:var(--sage)}
+.wl-q-filename{display:block;margin-top:3px;color:var(--muted);font-size:12px;font-weight:400}
+.wl-q-state{flex:0 0 auto;color:var(--muted);font-size:12px}
+.wl-q-state[data-state="error"]{font-weight:700;color:var(--text)}
+.wl-q-row .wl-q-job-actions{margin-bottom:0}
+.wl-q-row .wl-q-help{font-variant-numeric:tabular-nums}
+@media(max-width:400px){
+  #wl-q-screen{width:calc(100% - 16px)}
+  .wl-q-jobhead{flex-wrap:wrap;gap:3px 8px}
+  .wl-q-art{width:46px;flex-basis:46px}
+  #wl-q-rows .wl-q-row{gap:9px}
+}

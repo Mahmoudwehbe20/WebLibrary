@@ -3,6 +3,8 @@ import { copyFile, cp, mkdir } from "node:fs/promises";
 await mkdir("dist", { recursive: true });
 for (const asset of [
   "retro.js",
+  "media-viewer.js",
+  "media-viewer.css",
   "retro.css",
   "polish.css",
   "desktop-downloads.css",
@@ -74,6 +76,6 @@ catalog[wiiUId] = wiiUTitles.map(name => {
 const index = [];
 for (const [id, rows] of Object.entries(catalog)) {
   await writeFile("dist/retro/" + id + ".json", JSON.stringify(rows));
-  rows.forEach(([title], i) => index.push([title, +id, i]));
+  rows.forEach((row, i) => index.push([row[0], +id, i, row[2], row[3], row[6], row[8], Boolean(row[10])]));
 }
 await writeFile("dist/retro/search.json", JSON.stringify(index));

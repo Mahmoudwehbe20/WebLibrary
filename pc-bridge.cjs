@@ -46,6 +46,9 @@ function validate(command){
  if (action==='availability'&&exact(['action']))return {url:'/retro/downloadable.json'};
  if (action==='availability'&&exact(['action','offset'])&&Number.isInteger(command.offset)&&command.offset>=0&&command.offset<=200000)
   return {url:'/retro/downloadable.json?offset='+command.offset};
+ if(action==='availability'&&exact(['action','offset','type'])&&Number.isInteger(command.offset)&&command.offset>=0&&command.offset<=200000&&
+    ['all','edition','translation','hack','revision','prototype','dlc','multi-disc','format-chd','format-iso','format-wua','format-zip','format-7z','format-rom'].includes(command.type))
+  return {url:'/retro/downloadable.json?offset='+command.offset+'&type='+encodeURIComponent(command.type)};
  if(action==='inbox-status'&&exact(['action','offset'])&&Number.isInteger(command.offset)&&command.offset>=0&&command.offset<=120000)
   return {url:'/preview/inbox?offset='+command.offset};
  if(action==='inbox-search'&&exact(['action','title'])&&typeof command.title==='string'&&command.title.length<=100)

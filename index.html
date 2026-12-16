@@ -184,7 +184,7 @@
 <link rel="stylesheet" href="spectrum.css?version=10">
 <link rel="stylesheet" href="tournament.css?version=10">
 <link rel="stylesheet" href="truth-dare.css?version=14">
-<link rel="stylesheet" href="retro.css?version=15">
+<link rel="stylesheet" href="retro.css?version=16">
 <link rel="stylesheet" href="polish.css?version=16">
 </head>
 <body>
@@ -299,8 +299,10 @@
     <details class="fold" id="wallpaper-section" open>
       <summary>Wallpaper</summary>
       <div class="wallpaper-preview">
-        <canvas id="wallpaper-preview" width="480" height="196" aria-hidden="true"></canvas>
-        <span id="wallpaper-current"></span>
+        <button type="button" class="wl-wall-preview-trigger" data-wl-media-trigger aria-label="View wallpaper fullscreen">
+          <canvas id="wallpaper-preview" width="480" height="196" data-wl-media data-media-title="Wallpaper preview" aria-hidden="true"></canvas>
+          <span id="wallpaper-current"></span>
+        </button>
       </div>
       <div class="wallpaper-search">
         <label for="wallpaper-query">Search animated wallpapers</label>
@@ -334,11 +336,13 @@
 
   </div></div>
 
-<link rel="stylesheet" href="desktop-downloads.css?version=4">
-<script src="desktop-downloads.js?version=8"></script>
-<script src="retro.js?version=21"></script>
+<link rel="stylesheet" href="desktop-downloads.css?version=5">
+<script src="desktop-downloads.js?version=9"></script>
+<script src="retro.js?version=22"></script>
 <script src="extras.js?version=15"></script>
 <script src="wallpapers.js?version=5"></script>
+<link rel="stylesheet" href="media-viewer.css?version=1">
+<script defer src="media-viewer.js?version=1"></script>
 <script src="charades.js?version=14"></script>
 <script src="spectrum.js?version=10"></script>
 <script src="tournament.js?version=10"></script>
@@ -454,7 +458,7 @@ function coverBlocked(game){
 function gameImage(game,lazy=false){
   if(coverBlocked(game))return '<span class="cover-note">Artwork hidden</span>';
   if(!game.image)return "";
-  return `<img src="${esc(game.image)}" ${lazy?'loading="lazy"':""} alt="" onerror="this.remove()">`;
+  return `<img data-wl-media data-media-title="${esc(game.name||'Game cover')}" src="${esc(game.image)}" ${lazy?'loading="lazy"':""} alt="" onerror="this.remove()">`;
 }
 function repaintCovers(){
   renderResults();renderLibrary();renderSpinCard();if(state.view==="retro")Retro.repaint();

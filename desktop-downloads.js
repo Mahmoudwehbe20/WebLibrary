@@ -9,7 +9,14 @@
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const normalize=s=>String(s||"").trim().toLowerCase().replace(/[\s-]+/g,"");
   const openStates=new Set(["queued","starting","active","paused"]);
-  let cached=null,op=Promise.resolve(),timer=0,busy=false,table=null,screen=null,onPair=null;
+  let cached=null,op=Promise.resolve(),timer=0,busy=false,screen=null,onPair=null;
+  const availabilityCache=new Map();
+  const availabilityTypes=new Set(["all","edition","translation","hack","revision","prototype","multi-disc","dlc","format-chd","format-iso","format-wua","format-zip","format-7z","format-rom"]);
+  let availabilityGeneration=0;
+  function clearAvailability(){
+    availabilityGeneration++;
+    availabilityCache.clear();
+  }
   function stored(){try{return localStorage.getItem(keyName)||"";}catch{return "";}}
   async function keys(code){
     if(!/^[a-f0-9]{32}$/.test(code))throw Error("Enter the new PC pairing code. The short code from the old preview won’t work here.");
@@ -83,7 +90,7 @@
           if(r.status===404)throw Error("No PC found for that code. Check that the PC companion is open and enter its new code.");
           if(!r.ok)throw Error("Couldn’t reach the pairing service.");
           await unpack(cx,await r.arrayBuffer(),"hello","hello");
-          localStorage.setItem(keyName,code);cached={code,cx};table=null;d.close();
+          localStorage.setItem(keyName,code);cached={code,cx};clearAvailability();lastProgress=null;legacyChecked=0;d.close();
           const next=onPair;onPair=null;
           if(next)next();else show();
         }catch(e){status.textContent=e.message;}
@@ -97,33 +104,106 @@
   function bytes(n){
     return n>=1048576?(n/1048576).toFixed(1)+" MB":n>=1024?Math.floor(n/1024)+" KB":n+" B";
   }
-  let previous="";
+  const rowsById=new Map(),jobGameCache=new Map();
+  const gameKeyPattern=/^\d{1,6}:\d{1,6}$/;
+  const stateLabels={queued:"Queued",starting:"Starting",active:"Waiting for data",downloading:"Downloading","waiting-peers":"Finding peers","waiting-data":"Waiting for data",stalled:"Stalled",paused:"Paused",done:"Complete",canceled:"Canceled",error:"Failed"};
+  function retroApi(){return typeof Retro==="undefined"?window.Retro:Retro;}
+  function resolveJobGame(key){
+    if(!retroApi()?.resolveGame)return Promise.resolve(null);
+    if(!jobGameCache.has(key)){
+      if(jobGameCache.size>=180)jobGameCache.delete(jobGameCache.keys().next().value);
+      const p=Promise.resolve().then(()=>retroApi().resolveGame(key)).catch(()=>null);
+      jobGameCache.set(key,p);
+      p.then(game=>{if(!game&&jobGameCache.get(key)===p)jobGameCache.delete(key);});
+    }
+    return jobGameCache.get(key);
+  }
+  function paintJobIdentity(view,key,filename){
+    if(view.key===key&&view.filename===filename)return;
+    view.key=key;view.filename=filename;
+    view.title.replaceChildren();text(view.title,"strong",filename);
+    view.art.replaceChildren();view.art.hidden=true;
+    if(!gameKeyPattern.test(key))return;
+    resolveJobGame(key).then(game=>{
+      if(!game||view.key!==key||view.filename!==filename||rowsById.get(view.id)!==view)return;
+      view.title.replaceChildren();
+      if(retroApi()?.openGame){
+        const link=button(view.title,game.name,async()=>{
+          if(!retroApi()?.openGame)return;
+          screen.close();
+          try{
+            const opened=await retroApi().openGame(key);
+            if(opened===false)throw Error("Couldn't open this game.");
+          }catch{
+            show();
+            $("wl-q-status").textContent="Couldn't open this game. Try again from Retro.";
+          }
+        },"wl-q-game-link");
+        link.setAttribute("aria-label","Open "+game.name);
+      }else text(view.title,"strong",game.name);
+      if(game.name!==filename)text(view.title,"span",filename,"wl-q-filename");
+      if(typeof coverBlocked!=="function"||coverBlocked(game)||!game.image)return;
+      let src;try{src=new URL(game.image,location.href);}catch{return;}
+      if(src.protocol!=="https:"&&src.origin!==location.origin)return;
+      const cover=button(view.art,"",null,"wl-q-cover-button");
+      cover.setAttribute("aria-label","View cover for "+game.name);
+      const img=document.createElement("img");img.alt=game.name+" cover";img.loading="lazy";img.decoding="async";
+      img.setAttribute("data-wl-media","");
+      cover.onclick=event=>{if(event.target!==img)img.click();};
+      img.onerror=()=>{view.art.replaceChildren();view.art.hidden=true;};
+      cover.append(img);view.art.hidden=false;img.src=src.href;
+    });
+  }
+  function createJob(id){
+    const el=document.createElement("article");el.className="wl-q-row";
+    const art=text(el,"div","","wl-q-art");art.hidden=true;
+    const body=text(el,"div","","wl-q-body");
+    const head=text(body,"div","","wl-q-jobhead");
+    const title=text(head,"div","","wl-q-game");
+    const status=text(head,"small","","wl-q-state");
+    const progress=document.createElement("progress");body.append(progress);
+    const amount=text(body,"p","","wl-q-help");
+    const peers=text(body,"p","","wl-q-help");
+    const note=text(body,"p","","wl-q-help");
+    const controls=text(body,"div","","wl-q-controls wl-q-job-actions");
+    return {id,el,art,title,status,progress,amount,peers,note,controls,key:null,filename:null,controlState:null};
+  }
   function draw(data){
     $("wl-q-mode").value=String(data.parallel);
     const active=data.jobs.filter(j=>openStates.has(j.state)).length;
     $("wl-pc-badge").textContent=active?" ("+active+")":"";
     $("wl-q-clear").disabled=!data.jobs.some(j=>!openStates.has(j.state)&&!j.retry);
     $("wl-q-cancelall").disabled=!data.jobs.some(j=>openStates.has(j.state)||j.retry);
-    const digest=JSON.stringify(data.jobs);
-    if(previous===digest)return;
-    previous=digest;
-    const list=$("wl-q-rows");list.replaceChildren();
-    if(!data.jobs.length)text(list,"p","No downloads yet. Pick a version in Retro.","wl-q-help");
-    for(const j of [...data.jobs].sort((a,b)=>Number(openStates.has(b.state))-Number(openStates.has(a.state)))){
-      const card=document.createElement("article");card.className="wl-q-row";list.append(card);
-      const title=document.createElement("div");title.className="wl-q-title";card.append(title);
-      text(title,"strong",j.name);
-      const label={queued:"Queued",starting:"Starting",active:j.speed?"Downloading":"Waiting for data",downloading:"Downloading","waiting-peers":"Finding peers","waiting-data":"Waiting for data",stalled:"Stalled",paused:"Paused",done:"Complete",canceled:"Canceled",error:"Failed"};
-      text(title,"small",label[j.phase]||label[j.state]||j.state);
-      const p=document.createElement("progress");p.value=j.received||0;p.max=j.total||1;p.setAttribute("aria-label",j.name+" progress");card.append(p);
-      text(card,"p",bytes(j.received)+" / "+bytes(j.total)+" · "+Math.floor(j.received*100/(j.total||1))+"%"+(j.speed?" · "+bytes(j.speed)+"/s":""),"wl-q-help");
-      if(j.state==="active")text(card,"p",`${j.peers||0} peers · ${j.seeders||0} seeders${j.phase==="stalled"?" · No new data for at least 45s.":""}`,"wl-q-help");
-      if(j.note&&j.phase!=="stalled")text(card,"p",j.note,"wl-q-help");
-      if(openStates.has(j.state)||j.retry){
-        const row=document.createElement("div");row.className="wl-q-controls";card.append(row);
-        if(j.retry)button(row,"Retry",()=>action({action:"retry",job:j.id}));
-        else button(row,j.state==="paused"?"Resume":"Pause",()=>action({action:j.state==="paused"?"resume":"pause",job:j.id}));
-        button(row,j.retry?"Discard partial file":"Cancel",()=>{if(confirm("Discard this unfinished download?"))action({action:"cancel",job:j.id});});
+    const list=$("wl-q-rows");
+    const live=new Set(data.jobs.map(j=>j.id));
+    for(const [id,view] of rowsById){if(!live.has(id)){view.el.remove();rowsById.delete(id);}}
+    const empty=$("wl-q-empty");empty.hidden=!!data.jobs.length;
+    const ordered=[...data.jobs].sort((a,b)=>Number(openStates.has(b.state)||b.retry)-Number(openStates.has(a.state)||a.retry));
+    for(let i=0;i<ordered.length;i++){
+      const j=ordered[i];let view=rowsById.get(j.id);
+      if(!view){view=createJob(j.id);rowsById.set(j.id,view);}
+      if(list.children[i]!==view.el)list.insertBefore(view.el,list.children[i]||null);
+      const filename=String(j.name||"Download");
+      paintJobIdentity(view,typeof j.gameKey==="string"?j.gameKey:"",filename);
+      const phase=j.phase||j.state;
+      view.status.textContent=j.state==="active"&&!j.phase&&j.speed?"Downloading":stateLabels[phase]||stateLabels[j.state]||"";
+      view.status.dataset.state=phase;
+      const total=Math.max(0,Number(j.total)||0),received=Math.max(0,Number(j.received)||0),speed=Number(j.speed)||0;
+      view.progress.max=total||1;view.progress.value=total?Math.min(received,total):0;
+      view.progress.setAttribute("aria-label",filename+" progress");
+      view.amount.textContent=bytes(received)+(total?" / "+bytes(total)+" · "+Math.floor(Math.min(received,total)*100/total)+"%":"")+(speed?" · "+bytes(speed)+"/s":"");
+      view.peers.hidden=j.state!=="active";
+      view.peers.textContent=j.state==="active"?(j.peers||0)+" peers · "+(j.seeders||0)+" seeders"+(phase==="stalled"?" · No new data for at least 45s.":""):"";
+      view.note.hidden=!j.note||phase==="stalled";
+      view.note.textContent=view.note.hidden?"":j.note;
+      const side=j.retry?"retry":openStates.has(j.state)?j.state==="paused"?"resume":j.state==="queued"||j.state==="starting"?"cancel":"pause":"none";
+      if(view.controlState!==side){
+        view.controlState=side;
+        view.controls.replaceChildren();view.controls.hidden=side==="none";
+        if(side==="retry")button(view.controls,"Retry",()=>action({action:"retry",job:j.id}));
+        else if(side==="pause"||side==="resume")button(view.controls,side==="resume"?"Resume":"Pause",()=>action({action:side,job:j.id}));
+        else if(side==="cancel")button(view.controls,"Pause",()=>action({action:"pause",job:j.id}));
+        if(side!=="none")button(view.controls,side==="retry"?"Discard partial file":"Cancel",()=>{if(confirm("Discard this unfinished download?"))action({action:"cancel",job:j.id});});
       }
     }
   }
@@ -169,13 +249,13 @@
     if(busy)return;busy=true;$("wl-q-status").textContent="Sending to your PC…";
     try{await call(d);$("wl-q-status").textContent="";}
     catch(e){$("wl-q-status").textContent=e.message;}
-    finally{busy=false;previous="";refresh();}
+    finally{busy=false;refresh();}
   }
   function show(){
     if(!stored()){pair(show);return;}
     if(!screen){
       screen=document.createElement("dialog");screen.id="wl-q-screen";screen.setAttribute("aria-labelledby","wl-q-heading");
-      screen.innerHTML='<div class="wl-q-inner"><div class="wl-q-title"><h2 id="wl-q-heading">Downloads</h2><button id="wl-q-back" type="button" class="wl-q-button">Back</button></div><p class="wl-q-help">Files go to RetroArch → Load Content → Downloads → Web Library on your PC.</p><div class="wl-q-controls"><label>Download mode <select id="wl-q-mode"><option value="1">One at a time</option><option value="2">Two at once</option></select></label><button id="wl-q-clear" type="button" class="wl-q-button" disabled>Clear history</button><button id="wl-q-cancelall" type="button" class="wl-q-button" disabled>Cancel all</button><button id="wl-q-inbox" type="button" class="wl-q-button">Add Torrents</button><button id="wl-q-pair" type="button" class="wl-q-button">Change PC</button></div><p id="wl-q-status" class="wl-q-help" role="status"></p><div id="wl-q-rows"></div><p id="wl-q-freshness" class="wl-q-help"></p></div>';
+      screen.innerHTML='<div class="wl-q-inner"><div class="wl-q-title"><h2 id="wl-q-heading">Downloads</h2><button id="wl-q-back" type="button" class="wl-q-button">Back</button></div><div class="wl-q-controls wl-q-toolbar"><button id="wl-q-inbox" type="button" class="wl-q-button wl-q-primary">Add torrents</button><label class="wl-q-mode-label">Download mode <select id="wl-q-mode"><option value="1">One at a time</option><option value="2">Two at once</option></select></label></div><details class="wl-q-options"><summary>Queue options</summary><div class="wl-q-controls"><button id="wl-q-clear" type="button" class="wl-q-button" disabled>Clear history</button><button id="wl-q-cancelall" type="button" class="wl-q-button" disabled>Cancel all</button><button id="wl-q-pair" type="button" class="wl-q-button">Change PC</button></div><p class="wl-q-help">Files are saved on your PC in Web Library. Open RetroArch → Load Content → Downloads to find them.</p></details><p id="wl-q-status" class="wl-q-help" role="status"></p><p id="wl-q-freshness" class="wl-q-help"></p><p id="wl-q-empty" class="wl-q-empty" hidden>No downloads yet. Pick a game in Retro to get started.</p><div id="wl-q-rows"></div></div>';
       document.body.append(screen);
       $("wl-q-back").onclick=()=>screen.close();
       $("wl-q-inbox").onclick=()=>{screen.close();showInbox();};
@@ -185,7 +265,10 @@
       $("wl-q-cancelall").onclick=()=>{if(confirm("Cancel all unfinished downloads? Completed files stay on the PC."))action({action:"cancel-all"});};
       screen.addEventListener("close",()=>{clearTimeout(timer);timer=0;});
     }
-    if(!screen.open)screen.showModal();
+    if(!screen.open){
+      for(const view of rowsById.values())view.filename=null;
+      screen.showModal();
+    }
     $("wl-q-status").textContent="Checking the PC queue…";
     watchProgress();
   }
@@ -228,8 +311,8 @@
     function draw(data){
       if(!section.isConnected||data.title!==game.name)return;
       out.replaceChildren();
-      if(typeof data.cover==="string" && (data.cover.startsWith("https://raw.githubusercontent.com/libretro-thumbnails/") || /^https:\/\/art\.gametdb\.com\/wiiu\/cover3D\/(US|EN|AU|JA)\/[A-Z0-9]{4,6}\.png$/.test(data.cover)) && data.cover!==game.image){
-        const img=document.createElement("img");img.src=data.cover;img.alt=game.name+" cover";img.width=112;img.loading="lazy";out.append(img);
+      if(typeof data.cover==="string" && (data.cover.startsWith("https://raw.githubusercontent.com/libretro-thumbnails/") || /^https:\/\/art\.gametdb\.com\/wiiu\/cover3D\/(US|EN|AU|JA)\/[A-Z0-9]{4,6}\.png$/.test(data.cover)) && data.cover!==game.image && !(typeof coverBlocked==="function"&&coverBlocked(game))){
+        const img=document.createElement("img");img.src=data.cover;img.alt=game.name+" cover";img.width=112;img.loading="lazy";img.dataset.wlMedia="";img.dataset.mediaTitle=game.name;out.append(img);
       }
       const fieldNames=Object.keys(labels).filter(k=>data.details?.[k]);
       if(fieldNames.length)text(out,"p",fieldNames.map(k=>labels[k]+": "+data.details[k]).join(" · "),"wl-q-help");
@@ -266,16 +349,35 @@
     anchor.after(region);
     button(region,"Download versions",()=>listVersions(region,game),"wl-q-button");
   }
-  async function availability(){
-    if(table)return table;
-    if(!stored())throw Error("Pair your PC to use Downloadable only.");
-    const merged={};let offset=0;
-    do{
-      const page=await call({action:"availability",offset});
-      if(!page.items){Object.assign(merged,page);break;}
-      Object.assign(merged,page.items);offset=page.next;
-    }while(offset!==null);
-    table=merged;return table;
+  async function availability(type="all"){
+    if(!availabilityTypes.has(type))throw Error("Unknown download version type.");
+    if(!stored())throw Error("Pair your PC to filter downloads.");
+    const now=Date.now(),cachedType=availabilityCache.get(type);
+    if(cachedType&&cachedType.until>now)return cachedType.result;
+    const generation=availabilityGeneration;
+    const entry={until:Infinity,result:null};
+    entry.result=(async()=>{
+      const merged=Object.create(null);let offset=0;
+      do{
+        const page=await call(type==="all"?{action:"availability",offset}:{action:"availability",offset,type});
+        if(!page||typeof page!=="object"||Array.isArray(page))throw Error("Invalid download availability.");
+        if(!page.items){
+          if(type!=="all")throw Error("Update your paired PC to use version filters.");
+          Object.assign(merged,page);break;
+        }
+        Object.assign(merged,page.items);
+        if(page.next!==null&&(!Number.isSafeInteger(page.next)||page.next<=offset))throw Error("Invalid download page.");
+        offset=page.next;
+      }while(offset!==null);
+      if(generation!==availabilityGeneration)return availability(type);
+      entry.until=Date.now()+30000;
+      return merged;
+    })().catch(error=>{
+      if(availabilityCache.get(type)===entry)availabilityCache.delete(type);
+      throw error;
+    });
+    availabilityCache.set(type,entry);
+    return entry.result;
   }
   let uploading=false,uploadCanceled=false;
   function encodeChunk(bytes){
@@ -327,7 +429,7 @@
         if(uploadCanceled)break;
         label.textContent="Indexing "+f.name+" on your PC…";
         await call({action:"upload-finish",upload});
-        upload=null;table=null;
+        upload=null;clearAvailability();
         const result=await waitForImport();
         if(result.message!=="Uploaded torrent indexed. No games were queued.")throw Error(result.message);
         completed++;drawInbox(result);
@@ -401,14 +503,14 @@
     inboxBusy=true;
     try{
       const data=await call({action:"inbox-status",offset:inboxOffset});
-      if(inboxChanged&&!data.running){table=null;inboxChanged=false;}
+      if(inboxChanged&&!data.running){clearAvailability();inboxChanged=false;}
       drawInbox(data);
     }catch(e){$("wl-inbox-message").textContent=e.message;}
     finally{inboxBusy=false;}
   }
   async function inboxAction(command){
     $("wl-inbox-message").textContent="Sending to your PC…";
-    try{await call(command);inboxChanged=true;table=null;}
+    try{await call(command);inboxChanged=true;clearAvailability();}
     catch(e){$("wl-inbox-message").textContent=e.message;return;}
     refreshInbox();
   }

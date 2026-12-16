@@ -274,27 +274,53 @@
   }
   async function listVersions(container,game){
     if(!stored()){pair(()=>listVersions(container,game));return;}
-    container.replaceChildren();const msg=text(container,"p","Checking versions on your PC…","help");
+    container.replaceChildren();
+    const msg=text(container,"p","Checking versions on your PC.","help");
+    msg.setAttribute("role","status");
     try{
       const result=await call({action:"versions",key:game.previewKey});
       if(!container.isConnected)return;
-      if(!result.versions?.length||result.title!==game.name){msg.textContent="No download available for this title.";return;}
-      const select=document.createElement("select");
-      select.setAttribute("aria-label","Download version");select.append(new Option("Choose a version",""));
-      for(const v of result.versions)select.append(new Option(v.name+(v.ready?"":" · unavailable"),v.id));
-      select.value=result.default||"";container.insertBefore(select,msg);
-      const download=button(container,"Add to Downloads",async ()=>{
-        const v=result.versions.find(x=>x.id===select.value);
-        if(!v?.ready||!confirm("Queue "+v.name+"? Continue only if you’re authorized to download and share it. BitTorrent peers may see your IP."))return;
-        download.disabled=true;msg.textContent="Sending to your PC…";
-        try{await call({action:"download",id:v.id,authorized:true});msg.textContent="Added to Downloads.";show();}
-        catch(e){msg.textContent=e.message;}
-        finally{download.disabled=false;}
+      if(!Array.isArray(result.versions)||!result.versions.length||result.title!==game.name){msg.textContent="No download available for this title.";return;}
+      const versions=result.versions.map(v=>{
+        const grouped=v.kind==="disc set";
+        const names=Array.isArray(v.files)?v.files:[];
+        const files=names.filter(n=>typeof n==="string"&&n.trim());
+        const complete=!grouped||(files.length>=2&&files.length===names.length&&new Set(files.map(n=>n.trim().toLowerCase())).size===files.length);
+        const label=grouped&&complete&&!/\(\d+ discs?\)\s*$/i.test(v.name)?v.name+" ("+files.length+" discs)":v.name;
+        return {...v,grouped,files,label,ready:!!v.ready&&complete,reason:v.reason||(!complete?"This disc set is incomplete.":"This version is unavailable.")};
       });
-      const selectedFiles=document.createElement("ul");
+      const byId=new Map(versions.map(v=>[String(v.id),v]));
+      const select=document.createElement("select");
+      select.setAttribute("aria-label","Download version");
+      select.append(new Option("Choose a version",""));
+      for(const v of versions)select.append(new Option(v.label+(v.ready?"":" (unavailable)"),v.id));
+      select.value=result.default||"";container.insertBefore(select,msg);
+      let busy=false;
+      const download=button(container,"Add to Downloads",async ()=>{
+        const v=byId.get(select.value);
+        if(busy||!v?.ready)return;
+        const action=v.grouped?"Queue all "+v.files.length+" discs for "+v.name:"Queue "+v.name;
+        if(!confirm(action+"? Continue only if you're authorized to download and share it. BitTorrent peers may see your IP."))return;
+        busy=true;download.disabled=true;select.disabled=true;msg.textContent="Sending to your PC.";
+        try{
+          await call({action:"download",id:v.id,authorized:true});
+          msg.textContent=v.grouped?"All "+v.files.length+" discs were added to Downloads.":"Added to Downloads.";
+          show();
+        }catch(e){msg.textContent=e.message;}
+        finally{busy=false;download.disabled=!byId.get(select.value)?.ready;select.disabled=false;}
+      });
+      const selectedFiles=document.createElement("ol");
       selectedFiles.className="wl-inbox-files";
       container.insertBefore(selectedFiles,msg);
-      const update=()=>{const v=result.versions.find(x=>x.id===select.value);download.disabled=!v?.ready;selectedFiles.replaceChildren();for(const name of v?.files||[])text(selectedFiles,"li",name);msg.textContent=!v?"Choose an edition.":v.ready?bytes(v.bytes)+" · Downloads go to your PC.":v.reason;};
+      const update=()=>{
+        const v=byId.get(select.value);
+        download.disabled=busy||!v?.ready;
+        download.textContent=v?.grouped&&v.files.length>=2?"Queue "+v.files.length+" discs":"Add to Downloads";
+        selectedFiles.replaceChildren();
+        for(const name of v?.files||[])text(selectedFiles,"li",name);
+        selectedFiles.hidden=!v?.files.length;
+        msg.textContent=!v?"Choose an edition.":!v.ready?v.reason:v.grouped?v.files.length+" discs. "+bytes(v.bytes)+" total. Downloads go to your PC.":bytes(v.bytes)+" · Downloads go to your PC.";
+      };
       select.onchange=update;update();
     }catch(e){msg.textContent=e.message;button(container,"Try again",()=>listVersions(container,game));}
   }
@@ -503,6 +529,10 @@
   function drawInbox(data){
     $("wl-inbox-path").textContent=data.folder;
     $("wl-inbox-summary").textContent=data.sources+" imported · "+data.linked+" files linked · "+data.reviewCount+" to review";
+    if(data.reviewTypes){
+      const n=k=>Number(data.reviewTypes[k]||0).toLocaleString();
+      $("wl-inbox-summary").textContent=data.sources+" imported ? "+Number(data.linked).toLocaleString()+" files linked ? "+n("identity-review")+" identity checks ? "+n("format-review")+" disc / format checks ? "+n("catalog-gap")+" catalog gaps ? "+n("auxiliary")+" supplemental files";
+    }
     $("wl-inbox-message").textContent=data.message;
     $("wl-inbox-scan").disabled=data.running;
     $("wl-inbox-add").disabled=data.running;

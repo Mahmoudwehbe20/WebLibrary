@@ -113,11 +113,12 @@
       const card=document.createElement("article");card.className="wl-q-row";list.append(card);
       const title=document.createElement("div");title.className="wl-q-title";card.append(title);
       text(title,"strong",j.name);
-      const label={queued:"Queued",starting:"Starting",active:j.speed||j.received?"Downloading":"Finding peers",paused:"Paused",done:"Complete",canceled:"Canceled",error:"Failed"};
-      text(title,"small",label[j.state]||j.state);
+      const label={queued:"Queued",starting:"Starting",active:j.speed?"Downloading":"Waiting for data",downloading:"Downloading","waiting-peers":"Finding peers","waiting-data":"Waiting for data",stalled:"Stalled",paused:"Paused",done:"Complete",canceled:"Canceled",error:"Failed"};
+      text(title,"small",label[j.phase]||label[j.state]||j.state);
       const p=document.createElement("progress");p.value=j.received||0;p.max=j.total||1;p.setAttribute("aria-label",j.name+" progress");card.append(p);
       text(card,"p",bytes(j.received)+" / "+bytes(j.total)+" · "+Math.floor(j.received*100/(j.total||1))+"%"+(j.speed?" · "+bytes(j.speed)+"/s":""),"wl-q-help");
-      if(j.note)text(card,"p",j.note,"wl-q-help");
+      if(j.state==="active")text(card,"p",`${j.peers||0} peers · ${j.seeders||0} seeders${j.phase==="stalled"?" · No new data for at least 45s.":""}`,"wl-q-help");
+      if(j.note&&j.phase!=="stalled")text(card,"p",j.note,"wl-q-help");
       if(openStates.has(j.state)||j.retry){
         const row=document.createElement("div");row.className="wl-q-controls";card.append(row);
         if(j.retry)button(row,"Retry",()=>action({action:"retry",job:j.id}));
@@ -126,14 +127,44 @@
       }
     }
   }
-  let refreshing=false;
-  async function refresh(){
-    if(refreshing||busy||!screen?.open||!stored())return;
-    refreshing=true;
-    try{draw(await call({action:"status"}));$("wl-q-status").textContent="";}
-    catch(e){$("wl-q-status").textContent=e.message;}
-    finally{refreshing=false;}
+  let refreshing=false,lastProgress=null,legacyChecked=0,nextProgress=7500;
+  function progressNotice(data,unreachable=false){
+    const now=Date.now(),age=Math.max(0,Math.floor((now-data.sampledAt)/1000));
+    const active=data.jobs.some(j=>["active","starting","queued"].includes(j.state));
+    const stamp=age<=3?"just now":age+"s ago";
+    const state=unreachable||data.stale||(active&&age>14)?"PC update delayed · ":"";
+    $("wl-q-freshness").textContent=state+"Last PC update "+stamp+(data.totalJobs>data.jobs.length?" · Showing recent jobs":"");
   }
+  async function refresh(){
+    if(refreshing||!screen?.open||!stored()||document.visibilityState==="hidden")return;
+    refreshing=true;
+    try{
+      const cx=await current(),response=await relay(cx,"pc-progress");
+      if(!response.ok)throw Error("No fresh progress snapshot.");
+      const data=await unpack(cx,await response.arrayBuffer(),"progress","progress");
+      if(!Array.isArray(data.jobs)||!Number.isFinite(data.sampledAt))throw Error("Invalid progress snapshot.");
+      if(!screen?.open)return;
+      lastProgress=data;draw(data);progressNotice(data);$("wl-q-status").textContent="";
+      nextProgress=data.jobs.some(j=>["active","starting","queued"].includes(j.state))?2500:7500;
+    }catch(e){
+      nextProgress=5000;
+      if(!screen?.open)return;
+      if(lastProgress){progressNotice(lastProgress,true);return;}
+      if(Date.now()-legacyChecked<14000)return;
+      legacyChecked=Date.now();
+      try{draw(await call({action:"status"}));$("wl-q-status").textContent="";$("wl-q-freshness").textContent="Live feed connecting · status checked just now.";}
+      catch(err){$("wl-q-status").textContent=err.message;}
+    }finally{refreshing=false;}
+  }
+  async function watchProgress(){
+    if(timer){clearTimeout(timer);timer=0;}
+    await refresh();
+    if(screen?.open&&!timer)timer=setTimeout(watchProgress,nextProgress);
+  }
+  function wakeProgress(){if(screen?.open&&document.visibilityState!=="hidden")watchProgress();}
+  document.addEventListener("visibilitychange",wakeProgress);
+  window.addEventListener("pageshow",wakeProgress);
+  window.addEventListener("focus",wakeProgress);
   async function action(d){
     if(busy)return;busy=true;$("wl-q-status").textContent="Sending to your PC…";
     try{await call(d);$("wl-q-status").textContent="";}
@@ -144,7 +175,7 @@
     if(!stored()){pair(show);return;}
     if(!screen){
       screen=document.createElement("dialog");screen.id="wl-q-screen";screen.setAttribute("aria-labelledby","wl-q-heading");
-      screen.innerHTML='<div class="wl-q-inner"><div class="wl-q-title"><h2 id="wl-q-heading">Downloads</h2><button id="wl-q-back" type="button" class="wl-q-button">Back</button></div><p class="wl-q-help">Files go to RetroArch → Load Content → Downloads → Web Library on your PC.</p><div class="wl-q-controls"><label>Download mode <select id="wl-q-mode"><option value="1">One at a time</option><option value="2">Two at once</option></select></label><button id="wl-q-clear" type="button" class="wl-q-button" disabled>Clear history</button><button id="wl-q-cancelall" type="button" class="wl-q-button" disabled>Cancel all</button><button id="wl-q-inbox" type="button" class="wl-q-button">Add Torrents</button><button id="wl-q-pair" type="button" class="wl-q-button">Change PC</button></div><p id="wl-q-status" class="wl-q-help" role="status"></p><div id="wl-q-rows"></div></div>';
+      screen.innerHTML='<div class="wl-q-inner"><div class="wl-q-title"><h2 id="wl-q-heading">Downloads</h2><button id="wl-q-back" type="button" class="wl-q-button">Back</button></div><p class="wl-q-help">Files go to RetroArch → Load Content → Downloads → Web Library on your PC.</p><div class="wl-q-controls"><label>Download mode <select id="wl-q-mode"><option value="1">One at a time</option><option value="2">Two at once</option></select></label><button id="wl-q-clear" type="button" class="wl-q-button" disabled>Clear history</button><button id="wl-q-cancelall" type="button" class="wl-q-button" disabled>Cancel all</button><button id="wl-q-inbox" type="button" class="wl-q-button">Add Torrents</button><button id="wl-q-pair" type="button" class="wl-q-button">Change PC</button></div><p id="wl-q-status" class="wl-q-help" role="status"></p><div id="wl-q-rows"></div><p id="wl-q-freshness" class="wl-q-help"></p></div>';
       document.body.append(screen);
       $("wl-q-back").onclick=()=>screen.close();
       $("wl-q-inbox").onclick=()=>{screen.close();showInbox();};
@@ -152,12 +183,11 @@
       $("wl-q-mode").onchange=e=>action({action:"mode",limit:Number(e.target.value)});
       $("wl-q-clear").onclick=()=>action({action:"clear-history"});
       $("wl-q-cancelall").onclick=()=>{if(confirm("Cancel all unfinished downloads? Completed files stay on the PC."))action({action:"cancel-all"});};
-      screen.addEventListener("close",()=>{clearInterval(timer);timer=0;});
+      screen.addEventListener("close",()=>{clearTimeout(timer);timer=0;});
     }
     if(!screen.open)screen.showModal();
     $("wl-q-status").textContent="Checking the PC queue…";
-    refresh();
-    if(!timer)timer=setInterval(()=>{if(document.visibilityState==="visible")refresh();},8000);
+    watchProgress();
   }
   async function listVersions(container,game){
     if(!stored()){pair(()=>listVersions(container,game));return;}

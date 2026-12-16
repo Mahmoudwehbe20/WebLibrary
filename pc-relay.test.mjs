@@ -65,3 +65,40 @@ test("PC bridge accepts only the fixed loopback queue operations",()=>{
  assert.throws(()=>bridge.validate({action:"__proto__"}));
  assert.throws(()=>bridge.validate({action:"pause",job:"../../secrets"}));
 });
+
+test("progress uses a private independent mailbox and preserves the command slot",async()=>{
+ const stores=new Map();
+ const env={INVENTORY:{
+   idFromName:key=>key,
+   get:id=>{if(!stores.has(id)){const {env:e}=harness();stores.set(id,e.INVENTORY.get(1));}return stores.get(id);}
+ }};
+ const seq=bridge.codec(randomBytes(16).toString("hex")),id=randomBytes(16).toString("hex");
+ const doReq=(slot,body,params="",host=origin)=>{
+  const headers={Authorization:seq.auth,Origin:host};
+  if(body)headers["Content-Length"]=String(body.length);
+  return sync(new Request(origin+"/api/inventory?slot="+slot+params,{method:body?"PUT":"GET",headers,body}),env);
+ };
+ assert.equal((await doReq("pc-progress")).status,404);
+ assert.equal((await doReq("pc-online",seq.pack({label:"PC"},"hello","hello"))).status,204);
+ const command=seq.pack({action:"status"},"request",id);
+ assert.equal((await doReq("pc-request",command,"&id="+id)).status,204);
+ const v={sampledAt:123,jobs:[{id:"job",name:"Test",state:"active",received:100}]};
+ const msg=seq.pack(v,"progress","progress");
+ assert.equal((await doReq("pc-progress",msg)).status,204);
+ assert.equal((await doReq("pc-progress",msg,"","https://foreign.invalid")).status,403);
+ assert.equal((await doReq("pc-progress",Buffer.alloc(48001))).status,413);
+ assert.deepEqual(seq.unpack(await (await doReq("pc-progress")).arrayBuffer(),"progress","progress"),v);
+ assert.equal((await doReq("pc-request")).headers.get("X-WebLibrary-Job"),id);
+ assert.equal(stores.size,2);
+});
+test("progress distinguishes a peer wait, a stall, and resumed bytes",()=>{
+ const m=new Map();
+ const current={parallel:1,jobs:[{id:"a",state:"active",speed:0,peers:1,received:0}]};
+ const take=t=>bridge.progressSnapshot(current,m,t).jobs[0].phase;
+ assert.equal(take(1000),"waiting-data");
+ assert.equal(take(47000),"stalled");
+ current.jobs[0].received=200;
+ assert.equal(take(49000),"downloading");
+ current.jobs[0].state="done";
+ assert.equal(take(49010),"done");
+});

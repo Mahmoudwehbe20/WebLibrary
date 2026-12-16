@@ -76,6 +76,47 @@ function validate(command){
  throw Error('That request is not a permitted download action.');
 }
 const delay=(ms)=>new Promise(r=>setTimeout(r,ms));
+
+function progressSnapshot(data, memory, now){
+ const jobs=data.jobs.slice(-90).map(j=>{
+  const prev=memory.get(j.id);
+  const moved=!prev||prev.state!==j.state||j.received>prev.bytes||j.speed>0;
+  const lastData=moved?now:prev.lastData;
+  memory.set(j.id,{bytes:j.received,state:j.state,lastData});
+  const phase=j.state==='active' ?
+   (j.speed>0||(prev&&j.received>prev.bytes))?'downloading':
+   now-lastData>=45000?'stalled':j.peers>0?'waiting-data':'waiting-peers':j.state;
+  return {...j,phase,note:j.state==='done'?'Saved to the PC.':String(j.note||'').slice(0,220)};
+ });
+ const live=new Set(jobs.map(j=>j.id));
+ for(const id of memory.keys())if(!live.has(id))memory.delete(id);
+ return {parallel:data.parallel,jobs,totalJobs:data.jobs.length};
+}
+async function progressLoop(cx){
+ const memory=new Map();let last=null,sampledAt=0,lastHash='',lastWrite=0;
+ for(;;){
+  let ok=false;
+  try{
+   const r=await fetch(LOCAL+'/preview/status',{redirect:'error',signal:AbortSignal.timeout(2600)});
+   const raw=await r.json();
+   if(r.ok&&Array.isArray(raw.jobs)){sampledAt=Date.now();last=progressSnapshot(raw,memory,sampledAt);ok=true;}
+  }catch{}
+  if(last){
+   const now=Date.now(),stale=!ok&&now-sampledAt>5200;
+   const active=last.jobs.some(j=>['queued','starting','active'].includes(j.state));
+   const digest=JSON.stringify([last,stale]);
+   if(digest!==lastHash||now-lastWrite>=(active?7500:40000)){
+    try{
+     const body=cx.pack({...last,sampledAt,stale},'progress','progress');
+     const response=await fetch(url('pc-progress'),{method:'PUT',body,headers:{Authorization:cx.auth},signal:AbortSignal.timeout(7500),redirect:'error'});
+     if(response.status===204){lastHash=digest;lastWrite=Date.now();}
+    }catch{}
+   }
+  }
+  await delay(last?.jobs.some(j=>['queued','starting','active'].includes(j.state))?2200:4200);
+ }
+}
+
 function responseError(error){return {ok:false,error:String(error||'PC request failed.').slice(0,220)};}
 async function local(command){
  const v=validate(command);let options={signal:AbortSignal.timeout(15000),redirect:'error'};
@@ -94,6 +135,7 @@ async function local(command){
 function url(slot,id){return APP+'/api/inventory?slot='+slot+(id?'&id='+id:'');}
 async function loop(){
  const code=readCode(),cx=codec(code);
+ void progressLoop(cx);
  console.log('Web Library PC pairing code: '+code.match(/.{8}/g).join('-'));
  const sent=new Map();let beat=0,lastWork=Date.now(),lastError=0,uploadUntil=0;
  for(;;){
@@ -143,7 +185,7 @@ function lock(){
  }
  return null;
 }
-module.exports={codec,validate};
+module.exports={codec,validate,progressSnapshot};
 if(require.main===module){
  const release=lock();
  if(!release)console.log('Web Library PC bridge is already running.');

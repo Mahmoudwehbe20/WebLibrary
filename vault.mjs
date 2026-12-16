@@ -15,6 +15,17 @@ export class Inventory {
       const now = Date.now();
       const no = (status) => new Response(null, {status,headers});
       const message = (row) => new Response(row.bytes, {headers: {...headers,"X-WebLibrary-Job":row.id}});
+      if (kind === "pc-progress") {
+        if (req.method === "PUT") {
+          const bytes = await req.arrayBuffer();
+          if (bytes.byteLength < 29 || bytes.byteLength > 48000) return no(413);
+          await this.db.put("pc-progress",{id:"progress",bytes,expires:now+140000});
+          if (!(await this.db.getAlarm())) await this.db.setAlarm(now+86400000);
+          return no(204);
+        }
+        const row=await this.db.get("pc-progress");
+        return row && row.expires>now ? message(row) : no(404);
+      }
       if (kind === "pc-online") {
         if (req.method === "PUT") {
           const bytes = await req.arrayBuffer();
@@ -103,7 +114,7 @@ export async function sync(req, env) {
     return new Response(null, { status: 403 });
   const params = new URL(req.url).searchParams;
   const slot = params.get("slot");
-  if (slot !== null && !["install","pc-online","pc-request","pc-reply","pc-upload"].includes(slot)) return new Response(null, {status:400});
+  if (slot !== null && !["install","pc-online","pc-request","pc-reply","pc-upload","pc-progress"].includes(slot)) return new Response(null, {status:400});
   const idField = params.get("id");
   if ((slot === "pc-reply" || ((slot==="pc-request"||slot==="pc-upload") && req.method==="PUT")) && !/^[a-f0-9]{32}$/.test(idField || "")) return new Response(null,{status:400});
   if (slot?.startsWith("pc-") && (req.headers.get("Origin") || new URL(req.url).origin) !== new URL(req.url).origin) return new Response(null,{status:403});
@@ -111,7 +122,7 @@ export async function sync(req, env) {
   if (slot==="pc-upload" && req.method!=="PUT") return new Response(null,{status:405});
   const larger = bulk==="1" || slot==="pc-upload";
   if (bulk !== null && !(slot === "pc-request" && req.method === "PUT" && bulk === "1")) return new Response(null,{status:400});
-  const maxBytes = larger ? 110000 : slot === "pc-reply" ? 115000 : slot === "pc-online" ? 2048 : slot ? 4096 : 1500000;
+  const maxBytes = larger ? 110000 : slot === "pc-reply" ? 115000 : slot === "pc-online" ? 2048 : slot === "pc-progress" ? 48000 : slot ? 4096 : 1500000;
   if (
     req.method === "PUT" &&
     !(
@@ -121,7 +132,7 @@ export async function sync(req, env) {
   )
     return new Response(null, { status: 413 });
   // Start fresh PC mailboxes for the upload protocol; old inventory/install IDs stay unchanged.
-  const id = env.INVENTORY.idFromName(slot?.startsWith("pc-") ? "pc-upload-v2:"+key : key);
+  const id = env.INVENTORY.idFromName(slot === "pc-progress" ? "pc-progress-v1:"+key : slot?.startsWith("pc-") ? "pc-upload-v2:"+key : key);
   if (larger) {
     const body = await req.arrayBuffer();
     if(body.byteLength<29||body.byteLength>110000)return new Response(null,{status:413});

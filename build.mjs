@@ -9,6 +9,7 @@ for (const asset of [
   "polish.css",
   "desktop-downloads.css",
   "desktop-downloads.js",
+  "retro-console-formats.json",
   "systems.json",
   "index.html",
   "sw.js",

@@ -470,6 +470,55 @@
     parent.replaceChildren(parent.firstElementChild,form);
     url.focus();
   }
+  function addConsoleFormats(region,game){
+    const panel=document.createElement("details");
+    panel.className="wl-pc-versions";
+    const label=game.platforms?.[0]||"this console";
+    text(panel,"summary","File formats for "+label);
+    const content=document.createElement("div");panel.append(content);
+    const formatList=rows=>Array.isArray(rows)?[...new Set(rows.filter(s=>typeof s==="string").map(s=>s.trim().toLowerCase().replace(/^\./,"")).filter(s=>/^[a-z0-9]{1,12}$/.test(s)))].map(s=>"."+s):[];
+    let pending=false,loaded=false;
+    async function load(){
+      if(loaded||pending||!panel.open)return;
+      content.replaceChildren();
+      pending=true;
+      const status=text(content,"p","Checking formats with your PC.","help");
+      status.setAttribute("role","status");
+      try{
+        let result;if(stored()){try{result=await call({action:"versions",key:game.previewKey});}catch{}}
+        const actual=result?.title===game.name&&result.consoleFormats;
+        let data=actual;
+        if(!data){
+          const response=await fetch("./retro-console-formats.json");
+          if(!response.ok)throw Error();
+          const references=await response.json(),system=game.previewKey.split(":")[0];
+          data=Object.hasOwn(references,system)?references[system]:null;
+        }
+        if(!data)throw Error();
+        const directValues=actual?result.directFormats:data.autoInstallFormats;
+        const formats=formatList(data.formats),direct=formatList(directValues);
+        content.replaceChildren();
+        text(content,"h3","Console and emulator formats");
+        text(content,"p",formats.length?formats.join(", "):"No console formats listed.","help");
+        const cores=Array.isArray(data.cores)?data.cores.filter(c=>c&&typeof c.name==="string"&&c.name.trim()):[];
+        if(cores.length){
+          text(content,"p","Core reference. These cores aren’t necessarily installed on your PC.","help");
+          const list=document.createElement("ul");list.className="wl-inbox-files";content.append(list);
+          for(const c of cores)text(list,"li",c.name+(formatList(c.formats).length?": "+formatList(c.formats).join(", "):""));
+        }
+        if(typeof data.note==="string"&&data.note.trim())text(content,"p",data.note,"help");
+        text(content,"h3","WebLibrary auto-install formats");
+        text(content,"p",direct.length?direct.join(", "):Array.isArray(directValues)?"No auto-install formats listed for this console.":"Auto-install formats aren’t available yet.","help");
+        if(!actual)text(content,"p","Reference only. Your paired PC confirms which formats it can install.","help");
+        loaded=true;
+      }catch{
+        status.textContent="Formats aren’t available from this PC yet.";
+        button(content,"Try again",load,"wl-q-button");
+      }finally{pending=false;}
+    }
+    panel.addEventListener("toggle",load);
+    region.after(panel);
+  }
   function addGameLink(anchor,game){
     if(!game.previewKey)return;
     addMetadataLink(anchor,game);
@@ -478,6 +527,7 @@
     button(region,"Download versions",()=>listVersions(region,game),"wl-q-button");
     const direct=document.createElement("div");direct.className="wl-pc-versions";region.after(direct);
     button(direct,"Paste download link",()=>addDirectSourceForm(direct,game),"wl-q-button");
+    addConsoleFormats(direct,game);
   }
   async function availability(type="all",system=""){
     system=String(system||"");

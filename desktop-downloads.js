@@ -422,6 +422,25 @@
     const url=field("Public HTTPS download link","url",2048,true);
     const filename=field("File name, with extension","text",128,true);
     const sha=field("SHA-256 (optional)","text",64);
+    const formatHelp=text(form,"p","Use a file format supported by "+consoleName+".","help");
+    let formats=[];
+    const suffix=name=>name.toLowerCase().match(/\.[a-z0-9]{1,10}$/)?.[0];
+    function suggest(){
+      if(filename.value||!formats.length)return;
+      let parsed,name;try{parsed=new URL(url.value.trim());name=decodeURIComponent(parsed.pathname.split("/").pop());}catch{return;}
+      if(parsed.protocol==="https:"&&!parsed.username&&!parsed.password&&!parsed.hash&&name.length<=180&&
+        !/[<>:"/\\|?*\x00-\x1f]/.test(name)&&!/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)&&formats.includes(suffix(name))){
+        filename.value=name;
+      }
+    }
+    url.addEventListener("change",suggest);
+    url.addEventListener("input",suggest);
+    void Promise.resolve().then(()=>call({action:"versions",key:game.previewKey})).then(data=>{
+      const values=data?.title===title&&Array.isArray(data.directFormats)?data.directFormats:[];
+      formats=[...new Set(values.filter(v=>typeof v==="string").map(v=>"."+v.toLowerCase().trim().replace(/^\./,"")).filter(v=>/^\.[a-z0-9]{1,10}$/.test(v)))];
+      if(formats.length)formatHelp.textContent="Supported for "+consoleName+": "+formats.join(", ")+".";
+      suggest();
+    }).catch(()=>{});
     const status=text(form,"p","","help");status.setAttribute("role","status");
     text(form,"p","ZIP, RAR and 7z must contain one supported game file. Raw formats include NES, N64, CHD and ISO.","help");
     const save=button(form,"Add download link",()=>{},"wl-q-button");save.type="submit";

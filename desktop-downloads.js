@@ -185,8 +185,53 @@
       select.onchange=update;update();
     }catch(e){msg.textContent=e.message;button(container,"Try again",()=>listVersions(container,game));}
   }
+
+  function addMetadataLink(anchor,game){
+    if(!game.previewKey)return;
+    const section=document.createElement("section");
+    section.className="wl-pc-metadata";
+    anchor.after(section);
+    const out=document.createElement("div");
+    const status=document.createElement("p");
+    status.setAttribute("role","status");
+    const labels={year:"Year",genre:"Genre",developer:"Developer",publisher:"Publisher",players:"Players",rating:"Rating",region:"Region"};
+    function draw(data){
+      if(!section.isConnected||data.title!==game.name)return;
+      out.replaceChildren();
+      if(typeof data.cover==="string" && data.cover.startsWith("https://raw.githubusercontent.com/libretro-thumbnails/") && data.cover!==game.image){
+        const img=document.createElement("img");img.src=data.cover;img.alt=game.name+" cover";img.width=112;img.loading="lazy";out.append(img);
+      }
+      const fieldNames=Object.keys(labels).filter(k=>data.details?.[k]);
+      if(fieldNames.length)text(out,"p",fieldNames.map(k=>labels[k]+": "+data.details[k]).join(" · "),"wl-q-help");
+      if(data.details?.description)text(out,"p",data.details.description,"wl-q-help");
+      if(data.detailsAdded?.length)text(out,"p","Additional details from the local Libretro database.","wl-q-help");
+      const coverText=data.coverStatus==="verified"?"Cover verified":data.coverStatus==="missing"?"No exact cover found in Libretro":"Cover not verified yet";
+      status.textContent=coverText+(data.missingDetails?.length?" · Some details still missing.":".");
+    }
+    const lookup=async(force)=>{
+      if(!section.isConnected)return;
+      if(!stored()){if(force)pair(()=>lookup(true));return;}
+      refresh.disabled=true;
+      status.textContent=force?"Rechecking cover and details on your PC…":"";
+      try{
+        let data=await call({action:force?"metadata-refresh":"metadata-status",key:game.previewKey});
+        if(force){
+          for(let i=0;data.pending&&i<6&&section.isConnected;i++){
+            await wait(800);data=await call({action:"metadata-status",key:game.previewKey});
+          }
+        }
+        if(data.pending){status.textContent="Still checking on your PC. Reopen this game to see the result.";return;}
+        draw(data);
+      }catch(e){if(force)status.textContent=e.message;}
+      finally{refresh.disabled=false;}
+    };
+    const refresh=button(section,"Recheck cover & details",()=>lookup(true),"wl-q-button");
+    section.append(status,out);
+    if(stored())lookup(false);
+  }
   function addGameLink(anchor,game){
     if(!game.previewKey)return;
+    addMetadataLink(anchor,game);
     const region=document.createElement("div");region.className="wl-pc-versions";
     anchor.after(region);
     button(region,"Download versions",()=>listVersions(region,game),"wl-q-button");

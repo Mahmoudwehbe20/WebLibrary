@@ -46,7 +46,7 @@ function validate(command){
  if (action==='availability'&&exact(['action']))return {url:'/retro/downloadable.json'};
  if (action==='availability'&&exact(['action','offset'])&&Number.isInteger(command.offset)&&command.offset>=0&&command.offset<=200000)
   return {url:'/retro/downloadable.json?offset='+command.offset};
- if(action==='inbox-status'&&exact(['action','offset'])&&Number.isInteger(command.offset)&&command.offset>=0&&command.offset<=2500)
+ if(action==='inbox-status'&&exact(['action','offset'])&&Number.isInteger(command.offset)&&command.offset>=0&&command.offset<=120000)
   return {url:'/preview/inbox?offset='+command.offset};
  if(action==='inbox-search'&&exact(['action','title'])&&typeof command.title==='string'&&command.title.length<=100)
   return {url:'/preview/inbox-search?title='+encodeURIComponent(command.title)};
@@ -66,6 +66,8 @@ function validate(command){
   return {url:'/preview/inbox',payload:command};
  if(action==='inbox-hide'&&exact(['action','member'])&&typeof command.member==='string'&&/^[a-f0-9]{32}$/.test(command.member))
   return {url:'/preview/inbox',payload:command};
+ if((action==='metadata-status'||action==='metadata-refresh')&&exact(['action','key'])&&typeof command.key==='string'&&/^\d{1,6}:\d{1,6}$/.test(command.key))
+  return action==='metadata-status'?{url:'/preview/metadata?key='+command.key}:{url:'/preview/metadata',payload:command};
  if(action==='versions'&&exact(['action','key'])&&/^\d{1,6}:\d{1,6}$/.test(command.key))return {url:'/preview/versions?key='+command.key};
  if(action==='download'&&exact(['action','id','authorized'])&&/^[a-f0-9]{32}$/.test(command.id)&&command.authorized===true)return {url:'/preview/download',payload:{id:command.id,authorized:true}};
  if(Object.hasOwn(actionKeys,action)&&exact(actionKeys[action])&&

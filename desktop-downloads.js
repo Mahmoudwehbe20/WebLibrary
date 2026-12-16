@@ -272,6 +272,39 @@
     $("wl-q-status").textContent="Checking the PC queue…";
     watchProgress();
   }
+  function showSavedLinks(container,game,versions,archived,refresh){
+    const saved=versions.filter(v=>v.kind==="your link");
+    if(!saved.length&&!archived.length)return;
+    const panel=document.createElement("details");panel.className="wl-pc-versions";
+    text(panel,"summary","Manage saved links ("+(saved.length+archived.length)+")");
+    const status=text(panel,"p","","help");status.setAttribute("role","status");
+    let busy=false;
+    function entries(list,dead){
+      if(!list.length)return;
+      text(panel,"h3",dead?"Broken links (hidden)":"Saved links");
+      if(dead)text(panel,"p","These links were removed from your download options. Restore a link to check it again.","help");
+      const ul=document.createElement("ul");ul.className="wl-inbox-files";panel.append(ul);
+      for(const v of list){
+        const row=text(ul,"li",v.name||"Saved link");
+        const action=button(row,dead?"Restore":"Delete link",async()=>{
+          if(busy)return;
+          if(!dead&&!confirm("Delete this saved link? Files already downloaded stay on your PC."))return;
+          busy=true;action.disabled=true;
+          status.textContent=dead?"Checking the link again.":"Deleting the saved link.";
+          try{
+            const result=await call({action:dead?"direct-restore":"direct-remove",key:game.previewKey,id:v.id});
+            if(result?.ok===false||(dead&&result?.ready===false))throw Error();
+            clearAvailability();
+            status.textContent=dead?"Link restored.":"Link deleted.";
+            await refresh();
+          }catch{status.textContent=dead?"Couldn’t restore this link. It may still be broken.":"Couldn’t delete this link. Try again.";}
+          finally{busy=false;action.disabled=false;}
+        },"wl-q-button");
+        action.setAttribute("aria-label",(dead?"Restore ":"Delete link for ")+(v.name||"saved link"));
+      }
+    }
+    entries(saved,false);entries(archived,true);container.append(panel);
+  }
   async function listVersions(container,game){
     if(!stored()){pair(()=>listVersions(container,game));return;}
     container.replaceChildren();
@@ -280,8 +313,9 @@
     try{
       const result=await call({action:"versions",key:game.previewKey});
       if(!container.isConnected)return;
-      if(!Array.isArray(result.versions)||!result.versions.length||result.title!==game.name){msg.textContent="No download available for this title.";return;}
-      const versions=result.versions.map(v=>{
+      if(result.title!==game.name){msg.textContent="No download available for this title.";return;}
+      const archived=Array.isArray(result.archivedLinks)?result.archivedLinks:[];
+      const versions=(Array.isArray(result.versions)?result.versions:[]).map(v=>{
         const grouped=v.kind==="disc set";
         const direct=(v.kind==="creator-authorized"||v.kind==="your link")&&v.source==="direct";
         const names=Array.isArray(v.files)?v.files:[];
@@ -290,6 +324,7 @@
         const label=grouped&&complete&&!/\(\d+ discs?\)\s*$/i.test(v.name)?v.name+" ("+files.length+" discs)":v.name;
         return {...v,grouped,direct,files,label:direct?label+" (direct download)":label,ready:!!v.ready&&complete,reason:v.reason||(!complete?"This disc set is incomplete.":"This version is unavailable.")};
       });
+      if(!versions.length){msg.textContent="No download available for this title.";showSavedLinks(container,game,versions,archived,()=>listVersions(container,game));return;}
       const byId=new Map(versions.map(v=>[String(v.id),v]));
       const select=document.createElement("select");
       select.setAttribute("aria-label","Download version");
@@ -311,21 +346,13 @@
         }catch(e){msg.textContent=e.message;}
         finally{busy=false;download.disabled=!byId.get(select.value)?.ready;select.disabled=false;}
       });
-      const remove=button(container,"Remove link",async()=>{
-        const v=byId.get(select.value);
-        if(busy||v?.kind!=="your link"||!confirm("Remove this saved link? Files already downloaded stay on your PC."))return;
-        busy=true;remove.disabled=true;
-        try{await call({action:"direct-remove",key:game.previewKey,id:v.id});await listVersions(container,game);}
-        catch(e){msg.textContent=e.message;remove.disabled=false;}
-        finally{busy=false;}
-      });
       const selectedFiles=document.createElement("ol");
       selectedFiles.className="wl-inbox-files";
       container.insertBefore(selectedFiles,msg);
       const update=()=>{
         const v=byId.get(select.value);
         download.disabled=busy||!v?.ready;
-        remove.hidden=v?.kind!=="your link";remove.disabled=busy;
+
         download.textContent=v?.grouped&&v.files.length>=2?"Queue "+v.files.length+" discs":"Add to Downloads";
         selectedFiles.replaceChildren();
         for(const name of v?.files||[])text(selectedFiles,"li",name);
@@ -333,6 +360,7 @@
         msg.textContent=!v?"Choose an edition.":!v.ready?v.reason:v.grouped?v.files.length+" discs. "+bytes(v.bytes)+" total. Downloads go to your PC.":v.kind==="your link"?"Your HTTPS link. Size is checked when the download starts.":bytes(v.bytes)+(v.direct?" · Direct download to your PC.":" · Downloads go to your PC.");
       };
       select.onchange=update;update();
+      showSavedLinks(container,game,versions,archived,()=>listVersions(container,game));
     }catch(e){msg.textContent=e.message;button(container,"Try again",()=>listVersions(container,game));}
   }
 
@@ -395,6 +423,7 @@
     const filename=field("File name, with extension","text",128,true);
     const sha=field("SHA-256 (optional)","text",64);
     const status=text(form,"p","","help");status.setAttribute("role","status");
+    text(form,"p","ZIP, RAR and 7z must contain one supported game file. Raw formats include NES, N64, CHD and ISO.","help");
     const save=button(form,"Add download link",()=>{},"wl-q-button");save.type="submit";
     button(form,"Cancel",()=>form.remove(),"wl-q-button");
     let busy=false;
@@ -416,7 +445,7 @@
         status.textContent="Link saved. Open Download versions to see it. Nothing started downloading.";
         const region=parent.previousElementSibling;
         if(region?.classList.contains("wl-pc-versions"))await listVersions(region,game);
-      }catch{status.textContent="Couldn’t save that link. Check the URL, file name, and PC connection, then try again.";}
+      }catch(e){status.textContent=typeof e?.message==="string"&&e.message.length<=220?e.message:"Could not save the link. Check your PC connection.";}
       finally{busy=false;save.disabled=false;}
     };
     parent.replaceChildren(parent.firstElementChild,form);

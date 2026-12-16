@@ -75,7 +75,7 @@ function validate(command){
   return action==='metadata-status'?{url:'/preview/metadata?key='+command.key}:{url:'/preview/metadata',payload:command};
  if(action==='direct-add'&&exact(['action','key','url','filename','sha256'])&&typeof command.key==='string'&&/^\d{1,6}:\d{1,6}$/.test(command.key)&&typeof command.url==='string'&&command.url.length<=2048&&command.url.startsWith('https://')&&typeof command.filename==='string'&&command.filename.length<=128&&typeof command.sha256==='string'&&/^(?:[a-fA-F0-9]{64})?$/.test(command.sha256))
   return {url:'/preview/direct-link',payload:command};
- if(action==='direct-remove'&&exact(['action','key','id'])&&typeof command.key==='string'&&/^\d{1,6}:\d{1,6}$/.test(command.key)&&typeof command.id==='string'&&/^[a-f0-9]{32}$/.test(command.id))
+ if((action==='direct-remove'||action==='direct-restore')&&exact(['action','key','id'])&&typeof command.key==='string'&&/^\d{1,6}:\d{1,6}$/.test(command.key)&&typeof command.id==='string'&&/^[a-f0-9]{32}$/.test(command.id))
   return {url:'/preview/direct-link',payload:command};
  if(action==='versions'&&exact(['action','key'])&&/^\d{1,6}:\d{1,6}$/.test(command.key))return {url:'/preview/versions?key='+command.key};
  if(action==='download'&&exact(['action','id','authorized'])&&/^[a-f0-9]{32}$/.test(command.id)&&command.authorized===true)return {url:'/preview/download',payload:{id:command.id,authorized:true}};

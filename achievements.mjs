@@ -99,9 +99,11 @@ export async function achievements(request) {
     if (action === "game" && body?.Achievements)
       return reply({
         title: body.Title,
+        icon: body.ImageIcon,
         system: body.ConsoleName,
         achievements: Object.values(body.Achievements).map((a) => ({
           name: a.Title,
+          badge: a.BadgeName ? `/Badge/${a.BadgeName}.png` : null,
           description: a.Description,
           points: a.Points,
           earned: a.DateEarnedHardcore || a.DateEarned || null,
@@ -118,10 +120,12 @@ export async function achievements(request) {
       results: body.Results.map((g) => ({
         id: Number(g.GameID),
         name: g.Title,
+        icon: g.ImageIcon,
+        recent: g.MostRecentAwardedDate,
         system: g.ConsoleName,
-        count: g.MaxPossible,
-        won: g.NumAwarded,
-        hardcore: g.NumAwardedHardcore,
+        count: Number(g.MaxPossible),
+        won: Number(g.NumAwarded),
+        hardcore: Number(g.NumAwardedHardcore),
       })),
     });
   } catch {

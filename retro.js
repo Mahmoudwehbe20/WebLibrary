@@ -716,6 +716,8 @@ const Retro = (() => {
     if(state.view!=="retro") { mode="browse"; setView("retro"); }
     return showGame(game);
   }
+  let seenAt = 0;
+  const visitKey = name=>"wl-ra-last-visit:"+name.toLowerCase();
   async function account() {
     const box = $("retro-content");
     box.innerHTML = "<p>Checking connection…</p>";
@@ -732,13 +734,13 @@ const Retro = (() => {
     }
   }
   function connect(box) {
-    box.innerHTML = `<h2>Link RetroAchievements</h2><p>Use the account you play with in RetroArch. Only unlocks synced to RetroAchievements will appear here.</p>
+    box.innerHTML = `${trophy("Trophy room","Track your unlocks and find your next goal.")}<h3>Link your account</h3><p>Use the RetroAchievements account you play with in RetroArch.</p>
  <form id="retro-form" autocomplete="off">
  <label>Username<input id="ra-user" autocapitalize="none" spellcheck="false" required maxlength="64"></label>
  <label>Web API key<input type="password" id="ra-key" autocomplete="off" required maxlength="128"></label>
- <p>${link("https://retroachievements.org/controlpanel.php", "Find your key")} under Keys. Don’t enter your password.</p>
+ <p>${link("https://retroachievements.org/controlpanel.php", "Get your Web API key")} under Keys. Don’t enter your password.</p>
  <label><input id="ra-save" type="checkbox"> Remember for 30 days on this device</label>
- <p>Web Library sends your key to RetroAchievements through its server and keeps it in a secure browser cookie for this session unless you choose to remember it.</p>
+ <p>Your key goes through Web Library to RetroAchievements. A secure cookie keeps it for this session or 30 days if selected.</p>
  <button class="retro-primary">Connect</button><p role="status"></p></form>`;
     const form = box.querySelector("form");
     form.onsubmit = async (e) => {
@@ -762,10 +764,14 @@ const Retro = (() => {
     };
   }
   async function refresh(box, more = false) {
+    if(box.dataset.refreshing)return;
+    box.dataset.refreshing="1";
     const button = box.querySelector(
       '[data-action="' + (more ? "next" : "refresh") + '"]',
     );
     if (button) button.disabled = true;
+    const disconnect = box.querySelector('[data-action="disconnect"]');
+    if(disconnect)disconnect.disabled=true;
     try {
       showProgress(
         box,
@@ -774,40 +780,72 @@ const Retro = (() => {
       );
     } catch (e) {
       box.innerHTML = `<p>${esc(e.message)}</p><button data-action="progress">Retry</button> <button data-action="disconnect">Disconnect</button>`;
-    }
+    } finally { delete box.dataset.refreshing; }
   }
+  function trophy(title, sub, stats=""){
+    return `<div class="ra-banner"><div class="ra-intro"><b>RetroAchievements</b><h2>${esc(title)}</h2><div>${sub}</div></div>
+    <svg viewBox="0 0 160 150" class="ra-cup" aria-hidden="true">
+      <defs><linearGradient id="cup" x2="1" y2=".4"><stop stop-color="#fffac2"/><stop offset=".38" stop-color="#ffcf57"/><stop offset=".74" stop-color="#ef8b27"/><stop offset="1" stop-color="#ffe887"/></linearGradient></defs>
+      <g fill="none" stroke="#b9ffdb" opacity=".25"><circle cx="80" cy="74" r="60"/><circle cx="80" cy="74" r="67" stroke-dasharray="1 6" stroke-width="3"/></g>
+      <g transform="rotate(9 80 75)">
+      <path d="M51 39H24Q25 77 61 77M109 39H136Q135 77 99 77" fill="none" stroke="url(#cup)" stroke-width="8"/>
+      <path fill="url(#cup)" d="M73 86H87Q85 110 102 111V118H58V111Q75 110 73 86M43 28H117Q114 93 80 96Q46 93 43 28"/>
+      <path fill="#fff3af" d="M39 25H121V33H39ZM51 37H61L64 69L56 60Z"/>
+      <path fill="#b1581d" d="M80 42L86 54L100 56L90 66L92 79L80 73L68 79L70 66L60 56L74 54Z"/>
+      <path fill="#ffefa0" d="M80 46L85 56L96 57L88 65L90 75L80 70L70 75L72 65L64 57L75 56Z"/>
+      <path fill="#203346" stroke="#689491" stroke-width="2" d="M52 117H108L112 131H48Z"/><path fill="#ffce64" d="M65 120H95V127H65Z"/></g>
+      <path fill="#fffbd5" d="M32 4l3 10 10 3-10 3-3 10-3-10-10-3 10-3zm96 79 3 9 9 3-9 3-3 9-3-9-9-3 9-3zM20 75l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>
+    </svg>${stats}</div>`;
+  }
+  function raIcon(path,title){
+    const ok=/^\/(?:Images|Badge)\/\d+\.png$/.test(path);
+    return `<span class="ra-icon" aria-hidden="true">${esc(initials(title))}${ok?`<img loading="lazy" referrerpolicy="no-referrer" src="https://media.retroachievements.org${path}" alt="" onerror="this.remove()">`:""}</span>`;
+  }
+  const pct=g=>g.count?Math.floor(100*g.won/g.count):0;
+  const remaining=g=>g.count-g.won;
+  const finished=g=>g.count>0&&remaining(g)===0;
   function showProgress(box, data, more = false) {
     if (!box.isConnected) return;
     user = data.user;
-    total = data.total;
-    progress = more ? progress.concat(data.results) : data.results;
+    if(!box.dataset.visited){
+      seenAt=0;
+      try { seenAt=Number(localStorage.getItem(visitKey(user)))||0; } catch {}
+      box.dataset.visited="true";
+    }
+    try { localStorage.setItem(visitKey(user),String(Date.now())); } catch {}
+    total = Number(data.total);
+    progress = [...new Map((more ? progress.concat(data.results) : data.results).map(g=>[g.id,g])).values()];
     const filter = box.querySelector("#ra-filter")?.value || "";
-    box.innerHTML = `<h2>${esc(user)}</h2><p>${fmt(total)} games tracked · ${link("https://retroachievements.org/user/" + encodeURIComponent(user), "View profile")}</p>
- <div class="retro-tabs"><button data-action="refresh">Refresh</button><button data-action="disconnect">Disconnect</button></div>
- <input type="search" id="ra-filter" placeholder="Search ${progress.length} loaded games" value="${esc(filter)}" aria-label="Search loaded games">
- <div id="ra-list"></div>${progress.length < total ? '<button class="retro-more" data-action="next">Load more games</button>' : ""}`;
-    const paint = () => {
-      const found = progress.filter((g) =>
-        clean(g.name + " " + g.system).includes(clean($("ra-filter").value)),
-      );
-      $("ra-list").innerHTML =
-        found
-          .map((g) =>
-            item(
-              g.name,
-              `${g.system} · ${g.won}/${g.count} earned · ${g.hardcore} hardcore`,
-              'data-set="' + g.id + '"',
-              `<progress aria-label="Unlocked" max="${Number(g.count) || 1}" value="${Number(g.won)}"></progress>`,
-            ),
-          )
-          .join("") ||
-        "<p>" +
-          (progress.length
-            ? "No matches in loaded games."
-            : "No synced games yet.") +
-          "</p>";
+    let tab=box.querySelector(".ra-tabs [aria-pressed=true]")?.dataset.sort||"Recent";
+    const sum=key=>progress.reduce((n,g)=>n+Number(g[key]||0),0);
+    const ordered=progress.slice().sort((a,b)=>(Date.parse(b.recent)||0)-(Date.parse(a.recent)||0));
+    const close=ordered.filter(g=>remaining(g)>0&&g.won>0).sort((a,b)=>remaining(a)-remaining(b)||pct(b)-pct(a));
+    const focus=close[0];
+    const pages=progress.length<total;
+    const stats=`<div class="ra-stats">${[[sum("won"),"Earned"],[sum("hardcore"),"Hardcore"],[progress.filter(finished).length,"Complete"]].map(([value,label])=>`<span><strong>${fmt(value)}</strong>${label}</span>`).join("")}</div>`;
+    box.innerHTML = `<div class="ra-hub">
+      ${trophy(user,pages?`Showing ${progress.length} of ${fmt(total)} games`:`${fmt(total)} games tracked`,stats)}
+      <div class="ra-actions"><button data-action="refresh">↻ Refresh</button><details><summary>Account</summary><div>${link("https://retroachievements.org/user/" + encodeURIComponent(user), "View profile")}<button data-action="disconnect">Disconnect</button></div></details></div>
+      ${focus?`<button class="ra-goal" data-set="${focus.id}" data-locked="1"><span class="ra-ring" style="--score:${pct(focus)}%"><b>${pct(focus)}%</b></span><span><em>Closest to completion</em><strong>${esc(focus.name)}</strong><span>${remaining(focus)} left · View locked achievements</span></span><span aria-hidden="true">›</span></button>`:""}
+      ${progress.length?`<h3>Your games</h3><input type="search" id="ra-filter" placeholder="Search ${pages?"loaded ":""}games or consoles" value="${esc(filter)}" aria-label="Search loaded games">
+      <div class="ra-tabs">${["Recent","Closest","Complete","Hardcore"].map(t=>`<button data-sort="${t}">${t}</button>`).join("")}</div>`:""}
+      <div id="ra-list"></div>${pages?'<button class="retro-more" data-action="next">Load more games</button>':""}</div>`;
+    const field=box.querySelector("#ra-filter");
+    const tabs=box.querySelectorAll("[data-sort]");
+    const paint=()=>{
+      for(const b of tabs)b.setAttribute("aria-pressed",String(tab===b.dataset.sort));
+      const pool=tab==="Closest"?close:tab==="Complete"?ordered.filter(finished):tab==="Hardcore"?ordered.filter(g=>g.hardcore>0):ordered;
+      const found=pool.filter(g=>clean(g.name+" "+g.system).includes(clean(field?.value||"")));
+      $("ra-list").innerHTML=found.map(g=>{
+        const date=Date.parse(g.recent);
+        const last=Number.isFinite(date)?new Date(date).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}):"";
+        return `<button class="ra-row" data-set="${g.id}">${raIcon(g.icon,g.name)}<span><strong>${seenAt&&date>seenAt?'<em class="ra-new">New</em>':""}${esc(g.name)}</strong><span>${esc(g.system)}${last&&tab==="Recent"?" · "+esc(last):""}</span>
+          <span class="ra-track"><i style="width:${pct(g)}%"></i></span>
+          <span>${g.won} / ${g.count} earned${g.hardcore?" · "+g.hardcore+" hardcore":""}</span></span><b>${finished(g)?"★ ":""}${pct(g)}%</b></button>`;
+      }).join("")||`<p>${!progress.length?"Earn your first achievement in RetroArch, then tap Refresh.":field.value?"No matching games. Try a different title or console.":({Complete:"No completed sets here yet. Check Closest for your next goal.",Closest:"No unfinished sets with earned achievements here.",Hardcore:"No hardcore unlocks in these games."})[tab]||"No results."}</p>`;
     };
-    $("ra-filter").oninput = paint;
+    if(field)field.oninput=paint;
+    for(const b of tabs)b.onclick=()=>{tab=b.dataset.sort;paint()};
     paint();
   }
   const sets = new Map();
@@ -883,7 +921,7 @@ const Retro = (() => {
         esc(e.message) + ' <button data-action="lookup">Retry</button>';
     }
   }
-  async function showSet(id) {
+  async function showSet(id,locked=false) {
     const dialog = document.createElement("dialog");
     dialog.className = "retro-dialog";
     dialog.innerHTML =
@@ -897,24 +935,25 @@ const Retro = (() => {
       const game = await request("game", { id });
       const list = game.achievements.sort((a, b) => a.order - b.order),
         won = list.filter((a) => a.earned);
-      body.innerHTML = `<h2>${esc(game.title)}</h2><p>${esc(game.system)} · ${won.length}/${list.length} earned · ${won.filter((a) => a.hardcore).length} hardcore</p>
+      const latest=won.slice().sort((a,b)=>String(b.earned).localeCompare(String(a.earned)))[0];
+      body.innerHTML = `<div class="ra-game-head">${raIcon(game.icon,game.title)}<div>${esc(game.system)}<h2>${esc(game.title)}</h2></div></div>
+ <div>${won.length} / ${list.length} earned · ${won.filter(a=>a.hardcore).length} hardcore</div>
  <progress aria-label="Achievements earned" value="${won.length}" max="${list.length || 1}"></progress>
- <p>${link("https://retroachievements.org/game/" + id, "Open on RetroAchievements")}</p>
- <select aria-label="Filter achievements"><option>All achievements</option><option>Locked</option><option>Earned</option><option>Hardcore</option></select><section></section>`;
+ ${latest?`<div class="ra-latest">${raIcon(latest.badge,latest.name)}<span><em>Last unlocked · ${esc(latest.earned.slice(0,10))}</em><strong>${esc(latest.name)}</strong></span></div>`:""}
+ <select aria-label="Filter achievements"><option>All achievements</option><option>Locked</option><option>Earned</option><option>Hardcore</option><option>Newest unlocks</option><option>Most points left</option></select><section></section>
+ <p>${link("https://retroachievements.org/game/" + id, "Open on RetroAchievements")}</p>`;
       const filter = body.querySelector("select");
-      const paint = () =>
-        (body.querySelector("section").innerHTML =
-          list
-            .filter(
-              (a) =>
-                [true, !a.earned, a.earned, a.hardcore][filter.selectedIndex],
-            )
-            .map(
-              (a) =>
-                `<article><strong>${esc(a.name)} · ${Number(a.points)} pts</strong><p>${esc(a.description)}</p><small>${a.earned ? (a.hardcore ? "Hardcore" : "Earned") + " · " + esc(a.earned.slice(0, 10)) : "Locked"}</small></article>`,
-            )
-            .join("") || "<p>No achievements in this selection.</p>");
-      filter.onchange = paint;
+      if(locked)filter.selectedIndex=1;
+      const paint = () =>{
+        const i=filter.selectedIndex;
+        const matches=list.filter(a=>[true,!a.earned,a.earned,a.hardcore,a.earned,!a.earned][i]);
+        if(i===4)matches.sort((a,b)=>String(b.earned).localeCompare(String(a.earned)));
+        if(i===5)matches.sort((a,b)=>b.points-a.points);
+        body.querySelector("section").innerHTML=matches.map(a=>
+          `<article class="ra-award ${a.earned?"earned":"locked"}">${raIcon(a.badge,a.name)}<div><strong>${esc(a.name)}</strong><p>${esc(a.description)}</p><small>${a.earned?(a.hardcore?"Hardcore":"Earned")+" · "+esc(a.earned.slice(0,10)):"Locked"}</small></div><b>${Number(a.points)} pts</b></article>`
+        ).join("")||"<p>No achievements in this selection.</p>";
+      };
+      filter.onchange=paint;
       paint();
     } catch (e) {
       body.textContent = e.message;
@@ -1031,7 +1070,7 @@ const Retro = (() => {
         return;
       }
       if (d.set) {
-        showSet(+d.set);
+        showSet(+d.set,!!d.locked);
         return;
       }
       switch (d.action) {
@@ -1077,7 +1116,10 @@ const Retro = (() => {
           await refresh($("retro-content"), d.action === "next");
           break;
         case "disconnect":
+          if($("retro-content").dataset.refreshing)return;
           await request("disconnect");
+          try {localStorage.removeItem(visitKey(user));}catch{}
+          delete $("retro-content").dataset.visited;
           user = "";
           progress = [];
           connect($("retro-content"));

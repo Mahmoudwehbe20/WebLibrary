@@ -41,3 +41,52 @@
 #app .playbar button:active,#app .platforms button:active{transform:scale(.97)}
 }
 #view-retro .arcade small{font:700 10px var(--body);color:#a2f4cb} .arcade .pad-art{overflow:visible;right:1%}
+
+/* RetroAchievements */
+.ra-banner{position:relative;isolation:isolate;background:radial-gradient(ellipse at 82% 39%,#268779 0%,transparent 48%),linear-gradient(120deg,#112239,#13374a);border:1px solid #9dfada45;border-radius:22px;overflow:hidden;color:#d4e7eb;padding:19px}
+.ra-banner:before{content:"";position:absolute;inset:0;z-index:-2;background:radial-gradient(#b6f3ed4a 1px,transparent 1px) 0 0/14px 14px;mask-image:linear-gradient(90deg,transparent 25%,black)}
+.ra-cup{position:absolute;width:39%;max-width:167px;top:1%;right:0;z-index:-1;filter:drop-shadow(0 7px 7px #0c1c3288)}
+.ra-intro{width:64%;min-height:96px;font-size:13px}
+#view-retro .ra-banner h2{color:white;font-size:clamp(24px,6vw,33px);letter-spacing:-.7px;margin:5px 0}
+.ra-intro b,.ra-goal em,.ra-latest em{display:block;font:700 10px/1.4 var(--body);letter-spacing:1.45px;text-transform:uppercase;color:#a5f7ce}
+.ra-stats{position:relative;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #ffffff25;padding-top:12px;margin-top:13px;text-align:center;font-size:12px}
+.ra-stats span+span{border-left:1px solid #ffffff25}
+.ra-stats strong{display:block;font:700 23px/1.1 var(--display);color:#ffdf88}
+.ra-actions,.ra-tabs,.ra-goal,.ra-row,.ra-latest,.ra-award,.ra-game-head{display:flex;align-items:center;gap:12px}
+.ra-actions{justify-content:space-between;margin:3px 0 8px}
+#view-retro .ra-actions button,.ra-actions summary{background:none;border:none;font-size:14px;color:var(--muted);padding:10px 3px;cursor:pointer}
+.ra-actions details{position:relative}
+.ra-actions details div{position:absolute;right:0;background:var(--elev);z-index:2;box-shadow:0 12px 35px #0006;border-radius:15px;min-width:145px;text-align:center;padding:14px 8px 4px}
+#view-retro .ra-goal,#view-retro .ra-row,.ra-latest{width:100%;font-size:13px;font-weight:400;text-align:left;border-radius:16px;padding:14px;background:var(--panel);color:var(--muted)}
+#view-retro .ra-goal,.ra-latest{background:linear-gradient(110deg,#194345,#14283b);border:1px solid #9fffd846;color:#cfebed}
+.ra-goal span:nth-child(2),.ra-row span:nth-child(2),.ra-award div{flex:1;min-width:0}
+.ra-goal strong,.ra-latest strong,.ra-row strong,.ra-award strong{display:block;font:650 16px/1.25 var(--display);color:var(--text);margin:3px 0}
+.ra-goal strong,.ra-latest strong{color:white}
+.ra-goal>span:last-child{font-size:25px}
+.ra-ring{background:conic-gradient(#a5f7ce var(--score),#ffffff20 0);display:grid;place-items:center;flex:none;width:60px;height:60px;border-radius:50%}
+.ra-ring b{display:grid;place-items:center;background:#153138;border-radius:50%;width:52px;height:52px;color:white;font-size:15px}
+#view-retro .ra-hub h3,#view-retro .ra-banner+h3{font:700 21px var(--display);margin:22px 0 7px}
+.ra-tabs{gap:4px;margin:0 0 10px;overflow:auto}
+#view-retro .ra-tabs button{flex:1 0 auto;font-size:13px;padding:7px 6px;background:none;border:none;color:var(--muted)}
+#view-retro .ra-tabs [aria-pressed=true]{background:var(--sage);color:var(--accent-fg)}
+#ra-list{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr))}
+.ra-icon{position:relative;display:grid;place-items:center;width:50px;height:50px;flex:none;overflow:hidden;border-radius:10px;background:linear-gradient(145deg,#285363,#12273a);color:#afefcf;font:700 18px var(--display);box-shadow:0 2px 6px #03132055}
+.ra-icon img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+.ra-track{display:block;background:var(--line);height:5px;border-radius:6px;margin:7px 0 4px;overflow:hidden}
+.ra-track i{display:block;background:var(--sage);height:100%;border-radius:inherit}
+.ra-row>b,.ra-award>b{color:var(--sage);white-space:nowrap;align-self:flex-start;margin-top:4px}
+#view-retro #retro-form{background:var(--panel);border:1px solid var(--line);padding:4px 16px 12px;border-radius:18px}
+#retro-form input:not([type=checkbox]){background:var(--bg)}
+.retro-dialog .retro-back{z-index:2}
+.retro-dialog .ra-game-head h2{font-size:22px;margin:3px 0 0}
+.ra-game-head{margin-bottom:12px}
+.ra-latest{margin:12px 0}
+.ra-award{align-items:flex-start}
+.ra-award.locked .ra-icon{filter:grayscale(1);opacity:.65}
+.retro-dialog .ra-award.locked small{color:var(--muted)}
+.ra-award>b{font-size:12px}
+.retro-dialog .ra-award p{margin:4px 0}
+@media(min-width:520px){.ra-banner{padding-right:180px}.ra-intro{width:100%;min-height:90px}.ra-cup{top:50%;transform:translateY(-50%);right:2%}}
+@media(max-width:370px){.ra-tabs{gap:1px}#view-retro .ra-tabs button{font-size:12px;padding-inline:4px}.ra-award,.ra-row{gap:8px}.ra-icon{width:38px;height:38px}.ra-intro b{letter-spacing:.7px}}
+@media(prefers-reduced-motion:no-preference){.ra-banner,.ra-goal,.ra-latest,.ra-row,.ra-award{animation:liftIn .28s ease-out}.ra-row,.ra-goal{transition:transform .17s}.ra-row:active,.ra-goal:active{transform:scale(.98)}@keyframes ra-fill{from{transform:scaleX(0)}}.ra-track i{transform-origin:left;animation:ra-fill .48s ease-out}}
+.ra-new{font:700 11px var(--body);color:#112b29;background:#9cf1c4;padding:2px 5px;border-radius:5px;vertical-align:2px;margin-right:6px} #view-retro #retro-form p{font-size:13px;margin:6px 0}

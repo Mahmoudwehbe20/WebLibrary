@@ -187,6 +187,7 @@
       paintJobIdentity(view,typeof j.gameKey==="string"?j.gameKey:"",filename);
       const phase=j.phase||j.state;
       view.status.textContent=j.state==="active"&&!j.phase&&j.speed?"Downloading":stateLabels[phase]||stateLabels[j.state]||"";
+      if(j.state==="done")view.status.textContent=j.preparation?.includes("Prepared")?"Prepared":j.preparation?.startsWith("Needs")?"Needs setup":"Downloaded";
       view.status.dataset.state=phase;
       const total=Math.max(0,Number(j.total)||0),received=Math.max(0,Number(j.received)||0),speed=Number(j.speed)||0;
       view.progress.max=total||1;view.progress.value=total?Math.min(received,total):0;
@@ -194,6 +195,7 @@
       view.amount.textContent=bytes(received)+(total?" / "+bytes(total)+" · "+Math.floor(Math.min(received,total)*100/total)+"%":"")+(speed?" · "+bytes(speed)+"/s":"");
       view.peers.hidden=j.state!=="active";
       view.peers.textContent=j.state==="active"&&!j.directSource?(j.peers||0)+" peers · "+(j.seeders||0)+" seeders"+(phase==="stalled"?" · No new data for at least 45s.":""):"";
+      if(j.state==="done"&&j.preparation)j.note=j.preparation;
       view.note.hidden=!j.note||phase==="stalled";
       view.note.textContent=view.note.hidden?"":j.note;
       const side=j.retry?"retry":openStates.has(j.state)?j.state==="paused"?"resume":j.state==="queued"||j.state==="starting"?"cancel":"pause":"none";
@@ -358,6 +360,7 @@
         for(const name of v?.files||[])text(selectedFiles,"li",name);
         selectedFiles.hidden=!v?.files.length;
         msg.textContent=!v?"Choose an edition.":!v.ready?v.reason:v.grouped?v.files.length+" discs. "+bytes(v.bytes)+" total. Downloads go to your PC.":v.kind==="your link"?"Your HTTPS link. Size is checked when the download starts.":bytes(v.bytes)+(v.direct?" · Direct download to your PC.":" · Downloads go to your PC.");
+        if(v?.compatibility)msg.textContent+=" · "+v.compatibility;
       };
       select.onchange=update;update();
       showSavedLinks(container,game,versions,archived,()=>listVersions(container,game));

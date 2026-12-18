@@ -87,7 +87,9 @@ const Retro = (() => {
   const pairKey = "weblib:retro-pair";
   const titleKey = (s) =>
     clean(
-      s
+      s.replace(/\.(?:zip|7z|chd|cue|rvz|iso|m3u|nes|sfc|z64|gba|gbc|gb|int|nds|32x|gcm|cso|wbfs)$/i,"")
+        .replace(/\s*[[(](?:Disc|Disk|CD)\s*\d+(?: of \d+)?[\])]/gi,"")
+        .replace(/\s*[[(](?:rev[ .]?\w+|v\d[\d.]*|redump|no-intro|usa|eur|jpn|pal|ntsc[- uej]*|world|europe|japan|canada|australia|en(?:,\w+)*|!)[\])]/gi,"")
         .replace(
           /\s*[([](?:USA|Europe|World|Japan|Rev |Disc |En[,)]|U\)|E\)|J\)).*$/i,
           "",
@@ -300,8 +302,47 @@ const Retro = (() => {
       select = panel.querySelector("select");
     renderInstaller(panel, code);
     const matches=new Map();
+    let catalog=[];
+    const overrideKey=([s,t])=>"wl-match:"+JSON.stringify([s,t]);
+    function override(row){
+      try{
+        const saved=JSON.parse(localStorage.getItem(overrideKey(row)));
+        if(saved&&byId(saved[0])&&Number.isInteger(saved[1])&&saved[1]>=0&&saved[1]<byId(saved[0]).count)return saved;
+      }catch{}
+    }
+    function choose(row){
+      const dlg=document.createElement("dialog");
+      dlg.className="retro-dialog";
+      dlg.innerHTML=`<button class="retro-back">Close</button><h2>Match artwork</h2><p>${esc(row[1])} · ${esc(row[0])}</p><input type="search" aria-label="Catalog title" placeholder="Search catalog"><select aria-label="Console"><option value="">All systems</option>${all.map(s=>`<option value="${s.id}">${esc(label(s))}</option>`).join("")}</select><button class="clear-match">Use automatic match</button><div class="match-choices"></div>`;
+      document.body.append(dlg);dlg.onclose=()=>dlg.remove();dlg.querySelector("button").onclick=()=>dlg.close();
+      const field=dlg.querySelector("input"),filter=dlg.querySelector("select"),choices=dlg.querySelector(".match-choices");
+      field.value=titleKey(row[1]);filter.value=row[4]||"";
+      const saveMatch=hit=>{
+        try{if(hit)localStorage.setItem(overrideKey(row),JSON.stringify(hit));else localStorage.removeItem(overrideKey(row));}
+        catch{choices.textContent="Device storage unavailable.";return}
+        dlg.close();paint();
+      };
+      dlg.querySelector(".clear-match").onclick=()=>saveMatch(null);
+      function lookupTitle(){
+        choices.replaceChildren();
+        const term=titleKey(field.value);
+        if(!term)return;
+        for(const [title,id,i] of catalog){
+          if((filter.value&&id!==+filter.value)||!titleKey(title).includes(term))continue;
+          const b=document.createElement("button");b.textContent=title+" · "+label(byId(id));b.onclick=()=>saveMatch([id,i]);choices.append(b);
+          if(choices.childElementCount===12)break;
+        }
+        if(!choices.childElementCount)choices.textContent="Try a shorter name or another system.";
+      }
+      field.oninput=filter.onchange=lookupTitle;dlg.showModal();lookupTitle();field.focus();field.select();
+    }
+    list.addEventListener("click",e=>{
+      const b=e.target.closest("[data-pick-art]");
+      if(b)choose(games[+b.dataset.pickArt]);
+    });
     rows("search").then(index=>{
       if(!panel.isConnected)return;
+      catalog=index;
       for(const [title,id,i] of index){
         const key=id+":"+titleKey(title);
         matches.set(key,matches.has(key)?null:[id,i]);
@@ -319,11 +360,12 @@ const Retro = (() => {
         found
           .slice(0, count)
           .map(
-            ([s,t,c,flag,id]) => {
-              const hit=matches.get(id+":"+titleKey(t));
-              const detail=flag==="file"?"File only":c||"Auto core";
-              if(hit)return item(t,s+" · "+detail,`data-source="${hit[0]}" data-game="${hit[1]}"`,placeholder(t));
-              return `<div class="retro-line">${placeholder(t)}<div><strong>${esc(t)}</strong><small>${esc(s)} · ${c ? esc(c) + (cores.some((k) => clean(k) === clean(c)) ? "" : " (missing)") : detail}</small></div></div>`},
+            row => {
+              const [s,t,c,flag,id]=row;
+              const hit=override(row)||matches.get(id+":"+titleKey(t));
+              const detail=flag==="file"?"File only":c?c+(cores.some(k=>clean(k)===clean(c))?"":" · Core missing"):"Auto core";
+              const card=hit?item(t,s+" · "+detail,`data-source="${hit[0]}" data-game="${hit[1]}"`,placeholder(t)):`<div class="retro-line">${placeholder(t)}<div><strong>${esc(t)}</strong><small>${esc(s)} · ${esc(detail)}</small></div></div>`;
+              return `<div class="installed-entry">${card}${catalog.length?`<button data-pick-art="${games.indexOf(row)}" aria-label="Match artwork for ${esc(t)}">${hit?"Edit":"Match"}</button>`:""}</div>`},
           )
           .join("") || "<p>No matching games</p>";
       loadArt(list);
@@ -822,11 +864,18 @@ const Retro = (() => {
     const close=ordered.filter(g=>remaining(g)>0&&g.won>0).sort((a,b)=>remaining(a)-remaining(b)||pct(b)-pct(a));
     const focus=close[0];
     const pages=progress.length<total;
+    const week=ordered.filter(g=>Date.now()-Date.parse(g.recent)<7*86400000&&Date.parse(g.recent)<=Date.now()).length;
+    const milestone=[10,25,50,100,250,500,1000].find(n=>n>sum("won"))||Math.floor(sum("won")/500)*500+500;
+    const next=ordered.find(g=>remaining(g)>0&&!(Date.now()-Date.parse(g.recent)<7*86400000));
     const stats=`<div class="ra-stats">${[[sum("won"),"Earned"],[sum("hardcore"),"Hardcore"],[progress.filter(finished).length,"Complete"]].map(([value,label])=>`<span><strong>${fmt(value)}</strong>${label}</span>`).join("")}</div>`;
     box.innerHTML = `<div class="ra-hub">
       ${trophy(user,pages?`Showing ${progress.length} of ${fmt(total)} games`:`${fmt(total)} games tracked`,stats)}
       <div class="ra-actions"><button data-action="refresh">↻ Refresh</button><details><summary>Account</summary><div>${link("https://retroachievements.org/user/" + encodeURIComponent(user), "View profile")}<button data-action="disconnect">Disconnect</button></div></details></div>
       ${focus?`<button class="ra-goal" data-set="${focus.id}" data-locked="1"><span class="ra-ring" style="--score:${pct(focus)}%"><b>${pct(focus)}%</b></span><span><em>Closest to completion</em><strong>${esc(focus.name)}</strong><span>${remaining(focus)} left · View locked achievements</span></span><span aria-hidden="true">›</span></button>`:""}
+      <div class="ra-week"><b>${week>=3?"★ Challenge complete":"7-day challenge"}</b><strong>Unlock achievements in 3 games</strong>
+      <progress aria-label="Games with unlocks in the last seven days" max="3" value="${Math.min(week,3)}"></progress>
+      <small>${week} games in the last 7 days · ${fmt(milestone-sum("won"))} more unlocks to reach ${fmt(milestone)}${pages?" · Loaded games only":""}</small>
+      ${next&&week<3?`<button data-set="${next.id}" data-locked="1">Try ${esc(next.name)} ›</button>`:""}</div>
       ${progress.length?`<h3>Your games</h3><input type="search" id="ra-filter" placeholder="Search ${pages?"loaded ":""}games or consoles" value="${esc(filter)}" aria-label="Search loaded games">
       <div class="ra-tabs">${["Recent","Closest","Complete","Hardcore"].map(t=>`<button data-sort="${t}">${t}</button>`).join("")}</div>`:""}
       <div id="ra-list"></div>${pages?'<button class="retro-more" data-action="next">Load more games</button>':""}</div>`;

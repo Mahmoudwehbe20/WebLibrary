@@ -8,6 +8,59 @@ READY=RA/'WebLibrary Prepared'
 SYSTEMS={re.sub(r'[\\/:*?"<>|]', '-',s['name']):s for s in json.loads((HERE/'release-dist'/'systems.json').read_text('utf-8'))}
 PREFERRED={4:'stella2014',39:'mame2003_plus',71:'mednafen_pce_fast',72:'mednafen_pce_fast',78:'mgba gpsp',79:'mgba doublecherrygb',80:'mgba doublecherrygb',81:'dolphin',83:'mupen64plus_next parallel_n64',85:'desmume',87:'fceumm',92:'snes9x mednafen_supafaust',96:'dolphin',99:'same_cdi cdi2015',108:'neocd',113:'picodrive',114:'flycast',115:'genesis_plus_gx',116:'genesis_plus_gx',117:'genesis_plus_gx blastem',118:'genesis_plus_gx',123:'mednafen_saturn yabasanshiro',129:'pcsx2',133:'ppsspp',135:'mednafen_psx_hw pcsx_rearmed',200:'cemu'}
 FORMATS={4:'a26 bin',39:'zip',71:'pce',72:'cue chd',78:'gba',79:'gbc gb',80:'gb',81:'rvz gcm iso gcz ciso wia',83:'v64 n64 z64',85:'nds',87:'nes',92:'sfc smc',96:'rvz wbfs iso gcz ciso wad wia',99:'chd cue',108:'chd cue',113:'32x',114:'chd gdi cdi',115:'gg',116:'sms',117:'md gen bin',118:'chd cue',123:'chd cue',129:'chd iso cue cso',133:'iso chd cso pbp',135:'chd cue iso pbp',200:'wua wud wux'}
+PREFERRED.update({63:'freeintv',109:'mednafen_ngp race',110:'mednafen_ngp race',73:'mednafen_supergrafx'})
+FORMATS.update({63:'int bin rom',109:'ngc ngp',110:'ngp',73:'sgx pce'})
+STATUS={}
+def compatible(sid,ext=''):
+ if sid not in FORMATS:raise ValueError('Manual setup · no verified core mapping')
+ if ext and ext not in FORMATS[sid].split():raise ValueError('Manual setup · unsupported .'+ext)
+ found=False
+ for name in PREFERRED[sid].split():
+  core=RA/'cores'/(name+'_libretro.dll')
+  if not core.is_file() or not plain(core):continue
+  found=True
+  info=RA/'info'/(core.stem+'.info')
+  meta=info.read_text('utf8',errors='replace') if info.exists() else ''
+  match=re.search(r'(?im)^supported_extensions\s*=\s*"([^"]+)"',meta)
+  types=match[1].lower().split('|') if match else []
+  if ext and types and ext not in types:continue
+  required={63:['exec.bin','grom.bin'],99:['same_cdi/bios/cdimono1.zip']}.get(sid,[])
+  missing=[x for x in required if not (RA/'system'/x).is_file()]
+  if missing:raise ValueError('Needs firmware · '+', '.join(missing))
+  return core,types
+ if found:raise ValueError('Installed core does not accept .'+ext)
+ raise ValueError('Needs core · '+PREFERRED[sid].split()[0])
+def preflight(key,name):
+ try:
+  sid=int(key.split(':')[0]);ext=Path(name).suffix[1:].lower()
+  archive=ext in ('zip','7z','rar') and sid!=39
+  core,_=compatible(sid,'' if archive else ext)
+  if archive and ext!='zip':return 'Manual extraction may be needed · '+core.stem.split('_libretro')[0]
+  return core.stem.split('_libretro')[0]+(' installed · ZIP contents checked after download' if archive else ' installed · file checked after download')
+ except (ValueError,OSError) as e:return str(e) if isinstance(e,ValueError) else 'Could not check core'
+def status(path):
+ return STATUS.get(str(path),'Downloaded · waiting for scan')
+def disc_set(folder,entries):
+ if len(entries)<2 or not folder.name.startswith('Disc Set '):return
+ if len({e[0]['core_path'] for e in entries})!=1 or not all('m3u' in e[1] for e in entries):return
+ parts={}
+ label=None
+ for item,_ in entries:
+  m=re.search(r'(?i)[(\[]\s*(?:disc|disk|cd)\s*0*(\d+)(?:\s+of\s+(\d+))?\s*[)\]]',item['label'])
+  if not m or m[2] and int(m[2])!=len(entries):return
+  title=(item['label'][:m.start()]+item['label'][m.end():]).strip()
+  if not title or label and label!=title:return
+  label=title;parts[int(m[1])]=item['path']
+ if sorted(parts)!=list(range(1,len(entries)+1)):return
+ READY.mkdir(exist_ok=True)
+ if not plain(READY):raise ValueError('Unsafe playlist folder')
+ body=''.join(parts[i]+'\n' for i in sorted(parts))
+ path=READY/('Set-'+hashlib.sha256(body.encode()).hexdigest()[:20]+'.m3u')
+ if not path.exists():
+  with tempfile.NamedTemporaryFile('w',encoding='utf8',dir=READY,delete=False) as tmp:tmp.write(body)
+  os.rename(tmp.name,path)
+ if not plain(path) or path.read_text('utf8')!=body:return
+ return dict(entries[0][0],path=str(path),label=label)
 def plain(path):
  return not path.is_symlink() and not getattr(path.lstat(),'st_file_attributes',0)&1024
 def save(path,value):
@@ -93,6 +146,8 @@ def prepare(file,sid):
   os.rename(dst,out)
   return out/target.name
 def scan():
+ global STATUS
+ checks={}
  cores={p.stem.lower().removesuffix('_libretro'):p for p in (RA/'cores').glob('*_libretro.dll') if plain(p)}
  items=[];problems=[];seen=set()
  if not plain(BASE):raise ValueError('Unsafe source')
@@ -101,6 +156,7 @@ def scan():
   if d==BASE:continue
   system=SYSTEMS.get(d.relative_to(BASE).parts[0])
   sid=system['id'] if system else 0
+  group=[];errors=len(problems)
   for name in sorted(files):
    f=d/name;ext=f.suffix.lower()[1:]
    if name.startswith('.') or ext in ('txt','png','log','xml','aria2','jpg','nfo','srm','sav','json','md5','sha1','m3u'):continue
@@ -115,18 +171,23 @@ def scan():
      if f.stat().st_size>65536:raise ValueError('Oversized cue sheet')
      clean_cue(f.read_text('utf-8-sig'),{x.name.casefold():x.name for x in f.parent.glob('*') if x.suffix.lower()=='.bin' and plain(x) and x.is_file() and x.stat().st_size},sid)
     else:validate(f,sid)
-    core=next((cores[k] for k in PREFERRED[sid].split() if k in cores),None)
-    if not core:raise ValueError('Needs core · '+PREFERRED[sid].split()[0])
-    info=RA/'info'/(core.stem+'.info')
-    supported=re.search(r'(?im)^supported_extensions\s*=\s*"([^"]+)"',info.read_text('utf8',errors='replace')) if info.exists() else None
-    if supported and ext not in supported[1].lower().split('|'):raise ValueError('Core does not accept .'+ext)
-    if sid==99 and not (RA/'system/same_cdi/bios/cdimono1.zip').is_file():raise ValueError('Missing CD-i BIOS')
+    core,types=compatible(sid,ext)
     if f in seen:continue
     seen.add(f)
     db=next(iter(system['sources'].values()))
     items.append(dict(path=str(f),label=Path(name).stem,core_path=str(core),core_name=core.stem.split('_libretro')[0],crc32='00000000|crc',db_name=db+'.lpl'))
-   except Exception as e:problems.append([d.relative_to(BASE).parts[0],name,str(e)[:140] if isinstance(e,ValueError) else type(e).__name__])
- target=RA/'playlists'/'Web Library - Prepared.lpl'
+    group.append((items[-1],types))
+    checks[str(d/name)]=('Extracted · ' if f!=d/name else '')+'Prepared · '+items[-1]['core_name']
+   except Exception as e:
+    checks[str(d/name)]=str(e)[:140] if isinstance(e,ValueError) else 'Check file · '+type(e).__name__
+    problems.append([d.relative_to(BASE).parts[0],name,str(e)[:140] if isinstance(e,ValueError) else type(e).__name__])
+  if d.name.startswith('Disc Set '):
+   combined=disc_set(d,group) if errors==len(problems) else None
+   if combined:
+    items[-len(group):]=[combined]
+    checks[str(d)]='Prepared · '+str(len(group))+' discs · M3U'
+   else:checks[str(d)]='Review disc order or core support · discs kept separate'
+ target=RA/'playlists' /'Web Library - Prepared.lpl'
  items.sort(key=lambda g:g['label'].casefold())
  ledger=HERE/'managed-entries.json'
  if target.exists():
@@ -135,6 +196,7 @@ def scan():
   if not prior.get('web_library_managed') and any(g['path'] not in owned for g in prior['items']):raise ValueError('Existing custom playlist protected')
  save(ledger,[g['path'] for g in items])
  save(target,dict(version='1.5',web_library_managed=True,default_core_path='',default_core_name='',items=items))
+ STATUS=checks
  save(HERE/'prepared-status.json',dict(count=len(items),issues=problems))
  return len(items),problems
 def watch():

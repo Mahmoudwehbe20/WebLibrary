@@ -78,6 +78,7 @@ function readLibraryBackup(data) {
       addedAt: Number.isFinite(entry.addedAt) ? entry.addedAt : Date.now(),
       game: {
         id: game.id, name: game.name,
+        upcoming: game.upcoming===true,exclusive:game.exclusive===true,
         steam: Number.isSafeInteger(game.steam)&&game.id===10000000000+game.steam ? game.steam : undefined,
         positive: Number.isFinite(game.positive)?game.positive:null,
         released: /^\d{4}-\d{2}-\d{2}$/.test(game.released)?game.released:null,
@@ -258,7 +259,7 @@ function gameStoreLinks(game, details = {}) {
   const starter = starterStoreLink(game);
   if (starter && ![...links.values()].some(label => label === starter[0])) links.set(starter[1], starter[0]);
   const official = webUrl(details.website || game.website);
-  if (official && !links.has(official)) links.set(official, "Official site");
+  if (official && !links.has(official)) links.set(official, game.upcoming?"Release details · Game Informer":"Official site");
   if (!links.size) {
     const [label, url] = fallbackStore(game);
     links.set(url, label);
@@ -270,6 +271,7 @@ function gameStoreLinks(game, details = {}) {
 
 async function fetchGameInfo(game) {
   if (!game.slug && starterFor(game)?.id === game.id) return {};
+  if(game.upcoming||game.exclusive)return {};
   if(game.steam&&game._desc)return {description:game._desc};
   const url = catalogURL(game.steam?{steam:game.steam}:{ game: game.id });
   if (!url) return {};

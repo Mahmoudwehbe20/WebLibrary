@@ -1,0 +1,323 @@
+.home-tools,
+.home-tools > div,
+#home-filters,
+.shelf-strip > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.home-tools {
+  margin: 13px 16px 0;
+  justify-content: space-between;
+}
+.home-tools > div {
+  flex: 1;
+}
+.home-tools button,
+.home-tools summary,
+#home-filters button,
+#layout-options label,
+#undo-home button {
+  border-radius: 12px;
+  font: 600 13px var(--body);
+  border: 1px solid var(--line);
+  color: var(--text);
+  background: var(--panel);
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.home-tools > div button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  min-height: 42px;
+}
+.home-tools svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--sage);
+  stroke-width: 1.8;
+}
+.home-tools button[aria-pressed="true"],
+#home-filters button[aria-pressed="true"] {
+  background: var(--sage);
+  color: var(--accent-fg);
+}
+.home-tools button[aria-pressed="true"] svg {
+  stroke: currentColor;
+}
+.home-tools summary {
+  list-style: none;
+  display: grid;
+  place-items: center;
+  min-height: 42px;
+}
+.home-tools summary::-webkit-details-marker {
+  display: none;
+}
+#home-layout {
+  position: relative;
+  z-index: 4;
+}
+#layout-options {
+  position: absolute;
+  right: 0;
+  width: min(285px, 85vw);
+  padding: 14px;
+  border-radius: 17px;
+  box-shadow: 0 14px 44px #0007;
+  background: var(--elev);
+  max-height: 56dvh;
+  overflow: auto;
+}
+#layout-options label,
+#layout-options button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  margin: 4px 0;
+  text-align: left;
+}
+#layout-options input {
+  accent-color: var(--sage);
+  width: 18px;
+  height: 18px;
+}
+#app .user-hidden {
+  display: none !important;
+}
+#home-filters:not(:empty) {
+  overflow: auto;
+  margin: 10px 16px 0;
+}
+#home-filters button {
+  flex: none;
+}
+#undo-home {
+  padding: 10px 16px;
+  font-size: 14px;
+  color: var(--sage);
+}
+.shelf-strip {
+  margin: 14px 16px;
+}
+.shelf-strip h3,
+#app #results.calendar h3 {
+  font: 700 18px var(--display);
+  margin: 12px 0 9px;
+}
+.shelf-strip > div {
+  overflow: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.shelf-strip button {
+  position: relative;
+  flex: none;
+  width: 147px;
+  scroll-snap-align: start;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  background: var(--elev);
+  text-align: left;
+  padding: 0;
+  border-radius: 14px;
+  color: var(--text);
+  cursor: pointer;
+}
+.shelf-strip span {
+  display: grid;
+  place-items: center;
+  position: relative;
+  height: 78px;
+  background: linear-gradient(145deg, #215461, #11273d);
+  font: 700 25px var(--display);
+  color: #9de5ce;
+}
+.shelf-strip img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 32%;
+}
+.shelf-strip strong {
+  display: block;
+  padding: 9px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font: 600 13px var(--body);
+}
+#app #results.calendar {
+  display: block;
+  max-width: 840px;
+  margin: auto;
+}
+.release-row {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  padding: 12px;
+  width: 100%;
+  gap: 12px;
+  margin-bottom: 7px;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--text);
+  cursor: pointer;
+}
+.release-row time {
+  display: grid;
+  place-items: center;
+  flex: 0 0 49px;
+  font: 700 11px var(--body);
+  text-transform: uppercase;
+  border-radius: 10px;
+  background: #173c45;
+  color: #aeefcf;
+  padding: 5px;
+}
+.release-row time b {
+  font: 700 23px var(--display);
+}
+.release-row span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.release-row strong {
+  font: 650 16px/1.22 var(--display);
+}
+.release-row small {
+  display: block;
+  font: 12px/1.45 var(--body);
+  color: var(--muted);
+  margin-top: 4px;
+}
+.release-row em {
+  font: 600 12px var(--body);
+  color: var(--sage);
+  text-align: right;
+  max-width: 70px;
+}
+#detailbody .dismiss-pick {
+  color: var(--muted);
+  font: 600 14px var(--body);
+  padding: 12px 0;
+  border: none;
+  background: none;
+}
+#detailbody .release-info {
+  color: var(--sage);
+  font: 650 15px var(--body);
+  margin-block: 12px;
+}
+#detailbody .dhead {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--panel);
+}
+.detail-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -1;
+  opacity: 0.19;
+  filter: saturate(1.3);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes drift {
+    to {
+      transform: scale(1.12) translateX(-2%);
+    }
+  }
+  .detail-scene {
+    animation: drift 16s ease-in-out infinite alternate;
+  }
+  .shelf-strip,
+  .release-row,
+  #app #view-discover .card {
+    animation: liftIn 0.22s ease-out;
+  }
+  .shelf-strip img {
+    transition: transform 0.28s;
+  }
+  .shelf-strip button:hover img {
+    transform: scale(1.05);
+  }
+}
+@media (max-width: 355px) {
+  .home-tools button {
+    padding: 9px 6px;
+    font-size: 12px;
+  }
+}
+#view-retro .installed-entry {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--panel);
+  border-radius: 14px;
+  margin-bottom: 7px;
+  overflow: hidden;
+}
+#view-retro .installed-entry .retro-line {
+  flex: 1;
+  border: 0;
+  min-width: 0;
+  padding: 9px;
+}
+#view-retro .installed-entry [data-pick-art] {
+  background: none;
+  border: 0;
+  color: var(--sage);
+  font-size: 13px;
+  padding: 6px;
+}
+.match-choices button {
+  width: 100%;
+  text-align: left;
+  margin-top: 6px;
+}
+.ra-week {
+  background: var(--panel);
+  padding: 14px;
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.ra-week b {
+  color: #ffda80;
+  font: 700 11px var(--body);
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+.ra-week strong,
+.ra-week small {
+  display: block;
+}
+.ra-week progress {
+  accent-color: var(--sage);
+  width: 100%;
+  height: 10px;
+}
+#view-retro .ra-week button {
+  background: var(--elev);
+  color: var(--sage);
+  font-size: 13px;
+  width: 100%;
+}
+#view-discover .vibe-search[hidden] {
+  display: none;
+}

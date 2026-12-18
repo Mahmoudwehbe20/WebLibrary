@@ -245,6 +245,7 @@ async function steam(filter, page, term, tag) {
     start: String((page - 1) * 40),
     count: "40",
   });
+  if (filter === "upcoming") q.set("filter", "popularcomingsoon");
   if (filter === "top") q.set("sort_by", "Reviews_DESC");
   else if (filter === "new") {
     q.set("filter", "popularnew");
@@ -264,6 +265,7 @@ export async function discover(params) {
   const page = Math.max(1, Math.min(300, parseInt(params.get("page")) || 1));
   const term = (params.get("search") || "").trim().slice(0, 100);
   const feed = params.get("feed");
+  if (feed === "upcoming") return releaseCalendar();
   const tag = Object.keys(tags).find(
     (id) =>
       tags[id].toLowerCase().replaceAll(" ", "-") ===
@@ -384,4 +386,89 @@ async function enrich(games) {
       ...new Set([...g.genres, ...more.filter((x) => /^[A-Z]/.test(x))]),
     ];
   }
+}
+
+// Only use dated product entries. The calendar also contains undated announcements.
+export function calendarRows(html, today) {
+  const games = [];
+  for (const block of html.split('class="calendar_entry">').slice(1)) {
+    const row = block.split("</span>")[0];
+    const link = row.match(/href="(\/product\/[a-z0-9-]+)"[^>]*>([^<]+)<\/a>/i);
+    const released = row.match(/datetime="(\d{4}-\d\d-\d\d)T/)?.[1];
+    const systems = row.match(/<em>([^<]+)<\/em>/)?.[1];
+    if (
+      !link ||
+      !released ||
+      released <= today ||
+      !systems ||
+      isNaN(Date.parse(released))
+    )
+      continue;
+    const platforms = decode(systems)
+      .split(/,\s*/)
+      .map((p) => p.replace(/^Switch/, "Nintendo Switch"));
+    const name = decode(link[2]);
+    let hash = 2166136261;
+    for (const c of link[1] + platforms.join())
+      hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+    games.push({
+      id: 30000000000 + (hash >>> 0),
+      name,
+      platforms,
+      released,
+      year: +released.slice(0, 4),
+      upcoming: true,
+      tags: [],
+      genres: [],
+      rating: 0,
+      website: "https://www.gameinformer.com" + link[1],
+    });
+  }
+  return games;
+}
+export async function releaseCalendar() {
+  const today = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "America/Los_Angeles",
+  });
+  const year = +today.slice(0, 4);
+  const lists = await Promise.all(
+    [year, year + 1].map(async (y) => {
+      try {
+        return calendarRows(
+          await (await get("https://www.gameinformer.com/" + y, 3600)).text(),
+          today,
+        );
+      } catch {
+        return [];
+      }
+    }),
+  );
+  const releases = lists.flat();
+  if (releases.length)
+    return reply({
+      source: "Game Informer",
+      results: [
+        ...new Map(
+          releases
+            .sort((a, b) => a.released.localeCompare(b.released))
+            .map((g) => [g.id, g]),
+        ).values(),
+      ],
+      next: false,
+    });
+  try {
+    const { games } = await steam("upcoming", 1, "");
+    const results = games
+      .filter((g) => g.released > today)
+      .sort((a, b) => a.released.localeCompare(b.released));
+    if (results.length) {
+      await enrich(results).catch(() => {});
+      return reply({
+        source: "Steam",
+        results: results.map((g) => ({ ...g, upcoming: true })),
+        next: false,
+      });
+    }
+  } catch {}
+  return Response.json({ error: "Calendar unavailable" }, { status: 503 });
 }

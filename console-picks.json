@@ -1,0 +1,298 @@
+[
+  {
+    "id": 20000000001,
+    "name": "Mario Kart World",
+    "year": 2025,
+    "platforms": ["Nintendo Switch 2"],
+    "genres": ["Racing"],
+    "tags": ["local multiplayer", "party", "open world"],
+    "image": "https://assets.nintendo.com/image/upload/c_fill,w_1200/q_auto/f_auto/dpr_2.0/store/software/switch2/70010000095431/0485f410193ca12f92a2f615ea608bb437540f321bd05e464593c33fefa09bf2",
+    "storeUrls": [
+      "https://www.nintendo.com/us/store/products/mario-kart-world-switch-2/"
+    ],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000002,
+    "name": "Donkey Kong Bananza",
+    "year": 2025,
+    "platforms": ["Nintendo Switch 2"],
+    "genres": ["Platformer", "Adventure"],
+    "tags": ["local co-op", "3d platformer"],
+    "image": "https://assets.nintendo.com/image/upload/c_fill,w_1200/q_auto/f_auto/dpr_2.0/store/software/switch2/70010000096809/3c8219fbdcd3bdd0ebd6239cf32c651fe10f2157aa7730fcc6a7d96cd27460e5",
+    "storeUrls": [
+      "https://www.nintendo.com/us/store/products/donkey-kong-bananza-switch-2/"
+    ],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000003,
+    "name": "The Legend of Zelda: Tears of the Kingdom",
+    "year": 2023,
+    "platforms": ["Nintendo Switch"],
+    "genres": ["Adventure", "Action"],
+    "tags": ["singleplayer", "open world", "puzzle"],
+    "image": "https://assets.nintendo.com/image/upload/c_fill,w_1200/q_auto/f_auto/dpr_2.0/store/software/switch/70010000063714/fb30eab428df3fc993b41c76e20f72e4d76d49734d17d31996b5ab61c414b117",
+    "storeUrls": [
+      "https://www.nintendo.com/us/store/products/the-legend-of-zelda-tears-of-the-kingdom-switch/"
+    ],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000004,
+    "name": "Super Mario Bros. Wonder",
+    "year": 2023,
+    "platforms": ["Nintendo Switch"],
+    "genres": ["Platformer"],
+    "tags": ["local co-op", "side scroller"],
+    "image": "https://assets.nintendo.com/image/upload/c_fill,w_1200/q_auto/f_auto/dpr_2.0/store/software/switch/70010000068688/87e8aa5f1fdc950b88eae7d7c62ed185c8a6373c845090bbdb2e2cf039b38da1",
+    "storeUrls": [
+      "https://www.nintendo.com/us/store/products/super-mario-bros-wonder-switch/"
+    ],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000005,
+    "name": "The Legend of Zelda: Echoes of Wisdom",
+    "year": 2024,
+    "platforms": ["Nintendo Switch"],
+    "genres": ["Adventure", "Puzzle"],
+    "tags": ["singleplayer", "fantasy"],
+    "image": "https://assets.nintendo.com/image/upload/c_fill,w_1200/q_auto/f_auto/dpr_2.0/store/software/switch/70010000084618/e3a49cf14180cec09c515595fb7121b048a0f8327eae2d248909d0f0c64a9dc9",
+    "storeUrls": [
+      "https://www.nintendo.com/us/store/products/the-legend-of-zelda-echoes-of-wisdom-switch/"
+    ],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000006,
+    "name": "Super Mario Odyssey",
+    "year": 2017,
+    "platforms": ["Nintendo Switch"],
+    "genres": ["Platformer"],
+    "tags": ["local co-op", "3d platformer"],
+    "image": "https://assets.nintendo.com/image/upload/c_fill,w_1200/q_auto/f_auto/dpr_2.0/store/software/switch/70010000001130/c42553b4fd0312c31e70ec7468c6c9bccd739f340152925b9600631f2d29f8b5",
+    "storeUrls": [
+      "https://www.nintendo.com/us/store/products/super-mario-odyssey-switch/"
+    ],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000007,
+    "name": "Pikmin 4",
+    "year": 2023,
+    "platforms": ["Nintendo Switch"],
+    "genres": ["Strategy", "Adventure"],
+    "tags": ["local co-op", "puzzle"],
+    "image": "https://assets.nintendo.com/image/upload/c_fill,w_1200/q_auto/f_auto/dpr_2.0/store/software/switch/70010000005308/43af89ed5bd76ac5ec6b367b4b53092f8bf94a1d1312fdfc1d4664329fd5077b",
+    "storeUrls": [
+      "https://www.nintendo.com/us/store/products/pikmin-4-switch/"
+    ],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000008,
+    "name": "Animal Crossing: New Horizons",
+    "year": 2020,
+    "platforms": ["Nintendo Switch"],
+    "genres": ["Simulation"],
+    "tags": ["cozy", "relaxing", "local multiplayer"],
+    "image": "https://assets.nintendo.com/image/upload/c_fill,w_1200/q_auto/f_auto/dpr_2.0/store/software/switch/70010000027619/9989957eae3a6b545194c42fec2071675c34aadacd65e6b33fdfe7b3b6a86c3a",
+    "storeUrls": [
+      "https://www.nintendo.com/us/store/products/animal-crossing-new-horizons-switch/"
+    ],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000009,
+    "name": "Kirby Air Riders",
+    "year": 2025,
+    "platforms": ["Nintendo Switch 2"],
+    "genres": ["Racing"],
+    "tags": ["local multiplayer"],
+    "image": "https://assets.nintendo.com/image/upload/c_fill,w_1200/q_auto/f_auto/dpr_2.0/store/software/switch2/70010000103775/61c47511e5fc392c271d6f4736fa0575e2aed19c30e6fe73b50906cadb9b2996",
+    "storeUrls": [
+      "https://www.nintendo.com/us/store/products/kirby-air-riders-switch-2/"
+    ],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000010,
+    "name": "Splatoon 3",
+    "year": 2022,
+    "platforms": ["Nintendo Switch"],
+    "genres": ["Shooter", "Action"],
+    "tags": ["multiplayer", "online co-op"],
+    "image": "https://assets.nintendo.com/image/upload/c_fill,w_1200/q_auto/f_auto/dpr_2.0/store/software/switch/70010000046395/94a4095cda06c4d85c637d1af451979f9933302b6b17174d97c45de7a68584a2",
+    "storeUrls": [
+      "https://www.nintendo.com/us/store/products/splatoon-3-switch/"
+    ],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000011,
+    "name": "Astro Bot",
+    "year": 2024,
+    "platforms": ["PlayStation 5"],
+    "genres": ["Platformer"],
+    "tags": ["singleplayer", "3d platformer"],
+    "image": "https://image.api.playstation.com/vulcan/ap/rnd/202406/0500/8f15268257b878597757fcc5f2c9545840867bc71fc863b1.png",
+    "storeUrls": ["https://www.playstation.com/en-us/games/astro-bot/"],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000012,
+    "name": "Gran Turismo 7",
+    "year": 2022,
+    "platforms": ["PlayStation 4 / 5"],
+    "genres": ["Racing", "Simulation"],
+    "tags": ["local multiplayer"],
+    "image": "https://image.api.playstation.com/vulcan/ap/rnd/202511/0707/303f5701426596a09891f9f33fa93e49ae522d5295b26dce.png",
+    "storeUrls": ["https://www.playstation.com/en-us/games/gran-turismo-7/"],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000013,
+    "name": "Bloodborne",
+    "year": 2015,
+    "platforms": ["PlayStation 4"],
+    "genres": ["Action", "RPG"],
+    "tags": ["souls-like", "horror", "difficult"],
+    "image": "https://image.api.playstation.com/vulcan/img/rnd/202011/0713/WSZqsrnejjt85wYmUqeBQvMQ.png",
+    "storeUrls": ["https://www.playstation.com/en-us/games/bloodborne/"],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000014,
+    "name": "Demon’s Souls",
+    "year": 2020,
+    "platforms": ["PlayStation 5"],
+    "genres": ["Action", "RPG"],
+    "tags": ["souls-like", "difficult"],
+    "image": "https://image.api.playstation.com/vulcan/img/rnd/202011/1717/GemRaOZaCMhGxQ9dRhnQQyT5.png",
+    "storeUrls": ["https://www.playstation.com/en-us/games/demons-souls/"],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000015,
+    "name": "The Last Guardian",
+    "year": 2016,
+    "platforms": ["PlayStation 4"],
+    "genres": ["Adventure", "Puzzle"],
+    "tags": ["singleplayer", "story rich"],
+    "image": "https://image.api.playstation.com/vulcan/img/rnd/202010/2318/3jnbbEumNaIlpdlyrq7pQUXe.png",
+    "storeUrls": ["https://www.playstation.com/en-us/games/the-last-guardian/"],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000016,
+    "name": "Shadow of the Colossus",
+    "year": 2018,
+    "platforms": ["PlayStation 4"],
+    "genres": ["Adventure", "Action"],
+    "tags": ["singleplayer", "fantasy"],
+    "image": "https://image.api.playstation.com/vulcan/img/rnd/202010/2319/XtqYrG2LWer39eExYBsh9J5x.png",
+    "storeUrls": [
+      "https://www.playstation.com/en-us/games/shadow-of-the-colossus/"
+    ],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000017,
+    "name": "Astro’s Playroom",
+    "year": 2020,
+    "platforms": ["PlayStation 5"],
+    "genres": ["Platformer"],
+    "tags": ["singleplayer", "3d platformer"],
+    "image": "https://image.api.playstation.com/vulcan/ap/rnd/202502/1908/3d17c33239dab88c7e2f24af50140b3f6fa555e6030d5704.png",
+    "storeUrls": ["https://www.playstation.com/en-us/games/astros-playroom/"],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000018,
+    "name": "Rare Replay",
+    "year": 2015,
+    "platforms": ["Xbox One"],
+    "genres": ["Arcade", "Platformer"],
+    "tags": ["local multiplayer", "retro"],
+    "image": "https://store-images.s-microsoft.com/image/apps.14606.65780799141015212.07b74564-f8a6-4ab1-b868-91169ad4faff.9416d5a7-9aa0-47ab-b85e-5f4ff6f6fa9d?w=640",
+    "storeUrls": [
+      "https://www.xbox.com/en-US/games/store/Rare-Replay/C22T53SQ7FLM"
+    ],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000019,
+    "name": "Lost Odyssey",
+    "year": 2008,
+    "platforms": ["Xbox 360"],
+    "genres": ["JRPG", "RPG"],
+    "tags": ["story rich", "turn based", "singleplayer"],
+    "image": "https://store-images.s-microsoft.com/image/apps.41267.64171167600854339.769a7d46-88f2-46ee-befd-5bcc8d35dbb4.b08d4981-cd45-491d-a8a1-e65ca4975545?w=640",
+    "storeUrls": [
+      "https://www.xbox.com/en-US/games/store/Lost-Odyssey/BZB4S8FS8T5B"
+    ],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000020,
+    "name": "Blue Dragon",
+    "year": 2007,
+    "platforms": ["Xbox 360"],
+    "genres": ["JRPG", "RPG"],
+    "tags": ["story rich", "turn based", "singleplayer"],
+    "image": "https://store-images.s-microsoft.com/image/apps.22570.65457035095819016.56f55216-1bb9-40aa-8796-068cf3075fc1.bf29284d-808a-4e4a-beaa-6621c9898d0e?w=640",
+    "storeUrls": [
+      "https://www.xbox.com/en-US/games/store/Blue-Dragon/C2HGK9J5367F"
+    ],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000021,
+    "name": "Halo 5: Guardians",
+    "year": 2015,
+    "platforms": ["Xbox One"],
+    "genres": ["Shooter"],
+    "tags": ["multiplayer", "online co-op"],
+    "image": "https://store-images.s-microsoft.com/image/apps.10920.69279545232152045.f1a4a87c-fcc9-4b7c-a620-f6c56eb2d5ad.537d404f-d551-430c-8000-9a4c657bf354?w=640",
+    "storeUrls": [
+      "https://www.xbox.com/en-US/games/store/Halo-5-Guardians/BRRC2BP0G9P0"
+    ],
+    "exclusive": true,
+    "rating": 0
+  },
+  {
+    "id": 20000000023,
+    "name": "Fable II",
+    "year": 2008,
+    "platforms": ["Xbox 360"],
+    "genres": ["RPG", "Adventure"],
+    "tags": ["local co-op", "fantasy", "choices matter"],
+    "image": "https://store-images.s-microsoft.com/image/apps.4730.66274487452813675.86971dec-0f03-42bb-b657-322859f064f4.130a3c09-259d-4961-8a49-70176caf3c2b?w=640",
+    "storeUrls": [
+      "https://www.xbox.com/en-US/games/store/Fable-II/C2WKJJ9F5936"
+    ],
+    "exclusive": true,
+    "rating": 0
+  }
+]

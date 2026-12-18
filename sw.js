@@ -1,5 +1,5 @@
-const CACHE = "weblib-v34";
-const SHELL = ["./","./retro.js?version=23","./desktop-downloads.css?version=6","./desktop-downloads.js?version=16","./polish.css?version=16","./retro.css?version=16","./media-viewer.js?version=1","./media-viewer.css?version=1","./systems.json", "./manifest.webmanifest?version=6", "./extras.js?version=15", "./extras.css?version=5", "./wallpapers.js?version=5", "./charades.js?version=14", "./charades.css?version=8","./spectrum.js?version=10","./spectrum.css?version=10","./tournament.js?version=10","./tournament.css?version=10","./truth-dare-decks.js?version=14","./truth-dare.js?version=14","./truth-dare.css?version=14"];
+const CACHE = "weblib-v35";
+const SHELL = ["./","./console.css?v=1","./retro.js?version=24","./desktop-downloads.css?version=6","./desktop-downloads.js?version=17","./polish.css?version=16","./retro.css?version=16","./media-viewer.js?version=1","./media-viewer.css?version=1","./systems.json", "./manifest.webmanifest?version=6", "./extras.js?version=15", "./extras.css?version=5", "./wallpapers.js?version=5", "./charades.js?version=14", "./charades.css?version=8","./spectrum.js?version=10","./spectrum.css?version=10","./tournament.js?version=10","./tournament.css?version=10","./truth-dare-decks.js?version=14","./truth-dare.js?version=14","./truth-dare.css?version=14"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -20,7 +20,7 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  if (/\/(?:polish\.css|media-viewer\.(?:js|css)|retro\.(js|css)|systems\.json|extras\.(js|css)|wallpapers\.js|(?:charades|spectrum|tournament|truth-dare(?:-decks)?)\.(js|css)|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(?:console\.css|desktop-downloads\.(js|css)|polish\.css|media-viewer\.(?:js|css)|retro\.(js|css)|systems\.json|extras\.(js|css)|wallpapers\.js|(?:charades|spectrum|tournament|truth-dare(?:-decks)?)\.(js|css)|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
     return;
   }

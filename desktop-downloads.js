@@ -685,13 +685,14 @@
     $("wl-inbox-summary").textContent=data.sources+" imported · "+data.linked+" files linked · "+data.reviewCount+" to review";
     if(data.reviewTypes){
       const n=k=>Number(data.reviewTypes[k]||0).toLocaleString();
-      $("wl-inbox-summary").textContent=data.sources+" imported ? "+Number(data.linked).toLocaleString()+" files linked ? "+n("identity-review")+" identity checks ? "+n("format-review")+" disc / format checks ? "+n("catalog-gap")+" catalog gaps ? "+n("auxiliary")+" supplemental files";
+      $("wl-inbox-summary").textContent=data.sources+" imported · "+Number(data.linked).toLocaleString()+" files linked · "+n("identity-review")+" identity checks · "+n("format-review")+" disc / format checks · "+n("catalog-gap")+" catalog gaps · "+n("auxiliary")+" supplemental files";
     }
     $("wl-inbox-message").textContent=data.message;
     $("wl-inbox-scan").disabled=data.running;
     $("wl-inbox-add").disabled=data.running;
     $("wl-inbox-prev").disabled=!inboxOffset;
-    $("wl-inbox-next").disabled=inboxOffset+15>=data.reviewCount;
+    $("wl-inbox-next").disabled=inboxOffset+15>=(data.filtered??data.reviewCount);
+    $("wl-review-total").textContent=(data.filtered??data.reviewCount).toLocaleString()+" results · "+(data.personal||0)+" private games";
     drawImportReports(data);
     const list=$("wl-inbox-review");
     if(list.dataset.signature===JSON.stringify(data.review))return;
@@ -699,6 +700,12 @@
     if(!data.review.length)text(list,"p","Nothing needs review.","wl-q-help");
     for(const row of data.review){
       const card=document.createElement("article");card.className="wl-q-row";list.append(card);
+      if(row.privateGame){
+        text(card,"strong",row.name);text(card,"p",row.console,"wl-q-help");
+        const region=document.createElement("div");region.className="wl-pc-versions";card.append(region);
+        button(region,"Download versions",()=>listVersions(region,{name:row.name,previewKey:row.id}));
+        continue;
+      }
       text(card,"strong",row.name);text(card,"p",row.path+" · "+bytes(row.bytes),"wl-q-help");
       text(card,"p",row.why,"wl-q-help");
       const controls=document.createElement("div");controls.className="wl-q-controls";card.append(controls);
@@ -719,6 +726,21 @@
         };
         field.focus();
       });
+      if(row.canSave)button(controls,"Save as new game",async()=>{
+        if(card.querySelector("select"))return;
+        const picker=document.createElement("select");picker.setAttribute("aria-label","Console for "+row.name);
+        picker.add(new Option("Choose console…",""));
+        try{
+          const options=await (await fetch("systems.json")).json();
+          for(const s of options)if(!row.systems.length||row.systems.includes(String(s.id)))picker.add(new Option(s.name,s.id));
+        }catch{ $("wl-inbox-message").textContent="Could not load console names.";return; }
+        if(picker.length===2)picker.selectedIndex=1;
+        card.append(picker);
+        button(card,"Add to My imports",async()=>{
+          if(!picker.value||!confirm("Add "+row.name+" for "+picker.selectedOptions[0].text+"?"))return;
+          await inboxAction({action:"inbox-link",member:row.id,game:picker.value+":999999"});
+        });
+      });
       button(controls,"Hide",()=>inboxAction({action:"inbox-hide",member:row.id}));
     }
   }
@@ -726,7 +748,12 @@
     if(inboxBusy||uploading||!inbox?.open)return;
     inboxBusy=true;
     try{
-      const data=await call({action:"inbox-status",offset:inboxOffset});
+      const key=()=>"review:"+inboxOffset+":"+$("wl-kind").value+":"+$("wl-term").value.trim().slice(0,60);
+      const title=key();
+      const data=await call({action:"inbox-search",title});
+      if(title!==key()){setTimeout(refreshInbox,0);return;}
+      if(!data.review)throw Error("Update the PC queue to search imports.");
+      if(inboxOffset && inboxOffset>=data.filtered){inboxOffset=0;setTimeout(refreshInbox,0);return;}
       if(inboxChanged&&!data.running){clearAvailability();inboxChanged=false;}
       drawInbox(data);
     }catch(e){$("wl-inbox-message").textContent=e.message;}
@@ -734,7 +761,9 @@
   }
   async function inboxAction(command){
     $("wl-inbox-message").textContent="Sending to your PC…";
-    try{await call(command);inboxChanged=true;clearAvailability();}
+    try{await call(command);inboxChanged=true;clearAvailability();
+      if(command.game?.endsWith(":999999")){$("wl-kind").value="personal";$("wl-term").value="";inboxOffset=0;}
+    }
     catch(e){$("wl-inbox-message").textContent=e.message;return;}
     refreshInbox();
   }
@@ -742,7 +771,7 @@
     if(!stored()){pair(showInbox);return;}
     if(!inbox){
       inbox=document.createElement("dialog");inbox.id="wl-inbox-screen";inbox.setAttribute("aria-labelledby","wl-inbox-heading");document.body.append(inbox);
-      inbox.innerHTML='<div class="wl-q-inner"><div class="wl-q-title"><h2 id="wl-inbox-heading">Add Torrents</h2><button type="button" id="wl-inbox-back" class="wl-q-button">Back</button></div><p class="wl-q-help">Import file lists, not payloads. Games only start downloading after you choose a version.</p><h3>Upload torrent files</h3><label for="wl-inbox-files">Choose .torrent files from this device</label><input id="wl-inbox-files" type="file" multiple><div class="wl-q-controls"><button id="wl-inbox-upload" class="wl-q-button" type="button">Upload files</button><button id="wl-inbox-upload-stop" class="wl-q-button" type="button" hidden>Stop upload</button></div><progress id="wl-inbox-upload-progress" aria-label="Torrent metadata upload progress" hidden></progress><p id="wl-inbox-upload-status" class="wl-q-help" role="status">Up to eight files, 32 MiB each. Keep this page open while they upload.</p><h3>From your PC</h3><p class="wl-q-help">Drop .torrent files into <strong>Torrent Inbox</strong>, then scan.</p><p id="wl-inbox-path" class="wl-q-help"></p><div class="wl-q-controls"><button id="wl-inbox-scan" class="wl-q-button" type="button">Scan PC inbox</button><button id="wl-inbox-copy" class="wl-q-button" type="button">Copy folder path</button></div><h3>Magnet links</h3><label for="wl-inbox-magnets">Up to eight links, one per line</label><textarea id="wl-inbox-magnets" rows="3" maxlength="24000" spellcheck="false"></textarea><button id="wl-inbox-add" class="wl-q-button" type="button">Read magnet file lists</button><p id="wl-inbox-message" class="wl-q-help" role="status"></p><p id="wl-inbox-summary" class="wl-q-help"></p><h3>Recent imports</h3><ul id="wl-inbox-reports" class="wl-q-help"></ul><h3>Review matches</h3><div id="wl-inbox-review"></div><div class="wl-q-controls"><button id="wl-inbox-prev" class="wl-q-button" type="button">Previous</button><button id="wl-inbox-next" class="wl-q-button" type="button">Next</button></div></div>';
+      inbox.innerHTML='<div class="wl-q-inner"><div class="wl-q-title"><h2 id="wl-inbox-heading">Add Torrents</h2><button type="button" id="wl-inbox-back" class="wl-q-button">Back</button></div><p class="wl-q-help">Import file lists, not payloads. Games only start downloading after you choose a version.</p><h3>Upload torrent files</h3><label for="wl-inbox-files">Choose .torrent files from this device</label><input id="wl-inbox-files" type="file" multiple><div class="wl-q-controls"><button id="wl-inbox-upload" class="wl-q-button" type="button">Upload files</button><button id="wl-inbox-upload-stop" class="wl-q-button" type="button" hidden>Stop upload</button></div><progress id="wl-inbox-upload-progress" aria-label="Torrent metadata upload progress" hidden></progress><p id="wl-inbox-upload-status" class="wl-q-help" role="status">Up to eight files, 32 MiB each. Keep this page open while they upload.</p><h3>From your PC</h3><p class="wl-q-help">Drop .torrent files into <strong>Torrent Inbox</strong>, then scan.</p><p id="wl-inbox-path" class="wl-q-help"></p><div class="wl-q-controls"><button id="wl-inbox-scan" class="wl-q-button" type="button">Scan PC inbox</button><button id="wl-inbox-copy" class="wl-q-button" type="button">Copy folder path</button></div><h3>Magnet links</h3><label for="wl-inbox-magnets">Up to eight links, one per line</label><textarea id="wl-inbox-magnets" rows="3" maxlength="24000" spellcheck="false"></textarea><button id="wl-inbox-add" class="wl-q-button" type="button">Read magnet file lists</button><p id="wl-inbox-message" class="wl-q-help" role="status"></p><p id="wl-inbox-summary" class="wl-q-help"></p><h3>Recent imports</h3><ul id="wl-inbox-reports" class="wl-q-help"></ul><h3>Review matches</h3><form id="wl-review-form" class="wl-q-controls"><select id="wl-kind" aria-label="File group"><option value="">All unmatched files</option><option value="personal">My imports</option><option value="catalog-gap">Missing from catalog</option><option value="identity-review">Check title</option><option value="format-review">Disc or format</option><option value="auxiliary">Extras</option></select><input id="wl-term" type="search" placeholder="Search file or folder" aria-label="Search file or folder" maxlength="60"><button class="wl-q-button">Search</button></form><p id="wl-review-total" class="wl-q-help" aria-live="polite"></p><div id="wl-inbox-review"></div><div class="wl-q-controls"><button id="wl-inbox-prev" class="wl-q-button" type="button">Previous</button><button id="wl-inbox-next" class="wl-q-button" type="button">Next</button></div></div>';
       $("wl-inbox-back").onclick=()=>{if(uploading&&!confirm("Stop the current upload and go back?"))return;if(uploading)uploadCanceled=true;inbox.close();show();};
       $("wl-inbox-upload").onclick=uploadFiles;
       $("wl-inbox-upload-stop").onclick=()=>{uploadCanceled=true;};
@@ -755,6 +784,7 @@
             inboxAction({action:"inbox-magnets",magnets});
         }catch(e){$("wl-inbox-message").textContent=e.message;}
       };
+      $("wl-kind").onchange=$("wl-review-form").onsubmit=e=>{e.preventDefault();inboxOffset=0;refreshInbox()};
       $("wl-inbox-prev").onclick=()=>{inboxOffset=Math.max(0,inboxOffset-15);refreshInbox();};
       $("wl-inbox-next").onclick=()=>{inboxOffset+=15;refreshInbox();};
       inbox.addEventListener("close",()=>{clearInterval(inboxTick);inboxTick=0;});

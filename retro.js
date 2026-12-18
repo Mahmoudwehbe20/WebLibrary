@@ -134,7 +134,9 @@ const Retro = (() => {
     ]);
     for (const s of all)
       for (const n of Object.values(s.sources)) names.set(clean(n), s.id);
+    for(const s of all)names.set(clean(s.name),s.id);
     inventory = data;
+    data.games.forEach(g=>{g[4]=names.get(clean(g[0]))});
     lastPull = Date.now();
     installed = new Set(
       data.games.map(
@@ -297,6 +299,15 @@ const Retro = (() => {
     const field = panel.querySelector("input"),
       select = panel.querySelector("select");
     renderInstaller(panel, code);
+    const matches=new Map();
+    rows("search").then(index=>{
+      if(!panel.isConnected)return;
+      for(const [title,id,i] of index){
+        const key=id+":"+titleKey(title);
+        matches.set(key,matches.has(key)?null:[id,i]);
+      }
+      paint();
+    }).catch(()=>{});
     let count = 60;
     function paint() {
       const found = games.filter(
@@ -308,10 +319,14 @@ const Retro = (() => {
         found
           .slice(0, count)
           .map(
-            ([s, t, c]) =>
-              `<div class="retro-line"><div><strong>${esc(t)}</strong><small>${esc(s)} · ${c ? esc(c) + (cores.some((k) => clean(k) === clean(c)) ? "" : " (missing)") : "Auto core"}</small></div></div>`,
+            ([s,t,c,flag,id]) => {
+              const hit=matches.get(id+":"+titleKey(t));
+              const detail=flag==="file"?"File only":c||"Auto core";
+              if(hit)return item(t,s+" · "+detail,`data-source="${hit[0]}" data-game="${hit[1]}"`,placeholder(t));
+              return `<div class="retro-line">${placeholder(t)}<div><strong>${esc(t)}</strong><small>${esc(s)} · ${c ? esc(c) + (cores.some((k) => clean(k) === clean(c)) ? "" : " (missing)") : detail}</small></div></div>`},
           )
           .join("") || "<p>No matching games</p>";
+      loadArt(list);
       if (found.length > count) {
         const more = document.createElement("button");
         more.textContent = "Show more";
@@ -364,7 +379,7 @@ const Retro = (() => {
     $("retro-content").innerHTML =
       (selected
         ? `<button class="retro-back" data-action="back">‹ All systems</button><h2>${esc(label(selected))}</h2>`
-        : `<div class="release-retro-title"><h2>Retro</h2><span>${fmt(count)} games across ${all.length} systems</span></div>`) +
+        : `<div class="arcade"><div><small>WEB LIBRARY &nbsp; / &nbsp; ARCHIVE</small><h2>Retro</h2><span>${fmt(count)} games · ${all.length} systems</span></div>${$("gamepad-art").innerHTML.replace(/(id="|#)(shellpath|stick|shell|keys)/g,"$1retro-$2")}</div>`) +
       `<input id="retro-search" type="search" aria-label="Search retro games" placeholder="${selected ? "Search this system" : "Search all games or systems"}" value="${esc(query)}">
  <div id="retro-tools"></div><div id="retro-results"></div>
  <details class="fold"><summary>About the archive</summary><p>Hardware released before 2010, including later releases for those systems, and a Wii U starter catalog. Regional titles, compilations and some non-game releases may appear separately. Coverage and metadata vary.</p>
@@ -546,7 +561,7 @@ const Retro = (() => {
     const id = -(s.id * 4294967296 + (hash >>> 0));
     const repo = s.sources[src].replaceAll(" ", "_");
     const file = encodeURIComponent(original.replace(/[&*/:`<>?\\|"]/g, "_"));
-    const image = s.id === 200
+    const image = row[11] ? "https://raw.githubusercontent.com/libretro-thumbnails/"+encodeURIComponent(Object.values(s.sources)[0].replaceAll(" ","_"))+"/HEAD/"+row[11].split("/").map(encodeURIComponent).join("/") : s.id === 200
       ? (typeof coverCode === "string" && /^(US|EN|AU|JA)\/[A-Z0-9]{4,6}$/.test(coverCode)
         ? "https://art.gametdb.com/wiiu/cover3D/" + coverCode + ".png" : null)
       :
@@ -577,6 +592,21 @@ const Retro = (() => {
       rating: 0,
     };
   }
+  const placeholder=t=>`<span class="retro-cover">${esc(initials(t))}</span>`;
+  const visibleArt=typeof IntersectionObserver==="undefined"?null:new IntersectionObserver(entries=>{
+    for(const {target:b,isIntersecting} of entries){
+      if(!isIntersecting)continue;
+      visibleArt.unobserve(b);
+      resolveGame(b.dataset.source+":"+b.dataset.game).then(g=>{
+        if(g&&b.isConnected&&!coverBlocked(g))b.querySelector(".retro-cover")?.insertAdjacentHTML("beforeend",gameImage(g,true));
+      }).catch(()=>{});
+    }
+  });
+  function loadArt(parent){
+    if(!visibleArt)return;
+    visibleArt.disconnect();
+    for(const b of parent.querySelectorAll("button[data-game]"))visibleArt.observe(b);
+  }
   function item(title, sub, attr, extra = "") {
     return `<button class="retro-line" ${attr}>${extra}<span><strong>${esc(title)}</strong><small>${esc(sub)}</small></span><span aria-hidden="true">›</span></button>`;
   }
@@ -593,10 +623,10 @@ const Retro = (() => {
       let consolesHtml = "";
       if (!scope && !filterCount() && !browseAll && sort === "relevance") {
         consolesHtml = pool.filter(s => clean(s.name+s.group+Object.values(s.sources).join("")).includes(q))
-          .map(s => item(label(s), s.group + " · " + fmt(s.count) + " entries", `data-system="${s.id}"`)).join("");
+          .map(s => item(label(s), s.group + " · " + fmt(s.count) + " entries", `data-system="${s.id}"`,`<span class="platform-icon" aria-hidden="true">${esc(({87:"NES",92:"SNES",83:"N64",81:"GC",99:"CD-i",129:"PS2",135:"PS",96:"Wii",78:"GBA",85:"DS",200:"Wii U"})[s.id]||initials(label(s)))}</span>`)).join("");
       }
       if (!showTitles) {
-        box.innerHTML = consolesHtml || "<p>No systems match this filter.</p>";
+        box.innerHTML = consolesHtml ? `<div class="platforms">${consolesHtml}</div>` : "<p>No systems match this filter.</p>";
         if (toolsOpen) updateCatalogFacets(token);
         return;
       }
@@ -637,7 +667,7 @@ const Retro = (() => {
           if (!scope) meta.unshift(label(system));
           if (!meta.length) meta.push(m.region || label(system));
           if (has(m.id,m.name)) meta.unshift("Installed");
-          let extra="";
+          let extra=placeholder(m.name);
           if (scope && m.detail) {
             const g=asGame(system,m.detail);
             extra=`<span class="retro-cover">${esc(initials(g.name))}${coverBlocked(g) ? "" : gameImage(g,true)}</span>`;
@@ -647,6 +677,7 @@ const Retro = (() => {
       else html+='<p>No games match these options.</p>';
       if(matches.length>limit)html+='<button class="retro-more" data-action="more">Show more</button>';
       box.innerHTML=html;
+      if(!scope)loadArt(box);
     } catch (e) {
       if (token===revision) box.innerHTML=`<p>${esc(e.message)}</p><button data-action="retry">Try again</button>`;
     }

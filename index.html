@@ -205,6 +205,7 @@
   </header>
 
   <section id="view-discover">
+    <div id="spotlight" class="arcade" hidden></div>
     <div class="bar">
       <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9aa380" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
         <input id="q" placeholder="Search games" autocomplete="off"></div>
@@ -337,8 +338,29 @@
   </div></div>
 
 <link rel="stylesheet" href="desktop-downloads.css?version=6">
-<script src="desktop-downloads.js?version=16"></script>
-<script src="retro.js?version=23"></script>
+<link rel="stylesheet" href="console.css?v=1">
+<template id="gamepad-art">
+<svg class="pad-art" viewBox="-15 0 280 222" aria-hidden="true">
+ <defs>
+  <linearGradient id="shell" x2=".3" y2="1"><stop stop-color="#fffdea"/><stop offset=".58" stop-color="#d4eada"/><stop offset="1" stop-color="#7caaa6"/></linearGradient>
+  <linearGradient id="keys" x2="0" y2="1"><stop stop-color="#375064"/><stop offset="1" stop-color="#0e1c2d"/></linearGradient>
+  <path id="shellpath" d="M37 78Q46 43 77 44H181Q216 43 222 78L242 149C248 182 222 192 203 170L173 137Q161 139 149 130H111Q99 139 87 137L57 170C38 192 12 182 18 149Z"/>
+  <g id="stick"><circle r="20" fill="#799194"/><circle cy="-2" r="19" fill="#101e2c"/><circle cy="-5" r="15" fill="url(#keys)" stroke="#556c74" stroke-width="2"/><circle cy="-5" r="10" fill="#182c3c"/></g>
+ </defs>
+ <g transform="rotate(-15 130 95)">
+  <rect x="53" y="35" width="45" height="27" rx="9" fill="url(#keys)"/><rect x="162" y="35" width="45" height="27" rx="9" fill="url(#keys)"/>
+  <use href="#shellpath" y="8" fill="#3f6573" stroke="#102338" stroke-width="4"/>
+  <use href="#shellpath" fill="url(#shell)" stroke="#e7fff7" stroke-width="2"/>
+  <circle cx="69" cy="79" r="29" fill="#a2bfbb"/>
+  <path d="M62 56h14v16h16v14H76v16H62V86H46V72H62Z" stroke="#11202d" stroke-width="2" stroke-linejoin="round" fill="url(#keys)"/>
+  <use href="#stick" x="101" y="119"/><use href="#stick" x="159" y="119"/>
+  <g stroke="#24374a" stroke-width="4"><circle cx="191" cy="59" r="9" fill="#ffcf72"/><circle cx="211" cy="79" r="9" fill="#fe7669"/><circle cx="171" cy="79" r="9" fill="#73bff9"/><circle cx="191" cy="99" r="9" fill="#74dba6"/></g>
+  <rect x="106" y="67" width="13" height="5" rx="2" fill="#193347"/><rect x="141" y="67" width="13" height="5" rx="2" fill="#193347"/><circle cx="130" cy="87" r="8" fill="#163646"/><circle cx="130" cy="87" r="4" fill="#7efdc0"/>
+ </g>
+</svg></template>
+
+<script src="desktop-downloads.js?version=17"></script>
+<script src="retro.js?version=24"></script>
 <script src="extras.js?version=15"></script>
 <script src="wallpapers.js?version=5"></script>
 <link rel="stylesheet" href="media-viewer.css?version=1">
@@ -738,6 +760,25 @@ function discoveryGames(){
     (!recommendations||!onShelf(game))&&moodMatches(game,terms)
   );
 }
+let featureIndex=0;
+function spotlight(games){
+  const box=document.getElementById("spotlight");
+  box.hidden=!games.length||!!state.q.trim()||!!state.mood.trim();
+  if(box.hidden){box.replaceChildren();return}
+  const set=games.slice(0,8);
+  const move=n=>{featureIndex=(featureIndex+n+set.length)%set.length;spotlight(games)};
+  const game=set[featureIndex%set.length];
+  box.innerHTML=`<div><small>SPOTLIGHT &nbsp; / &nbsp; 0${featureIndex%set.length+1}</small><h2>${esc(game.name)}</h2><div class="playbar"><button class="details">View game</button>${set.length>1?'<button aria-label="Previous game">‹</button><button aria-label="Next game">›</button>':""}</div></div>${document.getElementById("gamepad-art").innerHTML}${!coverBlocked(game)&&game.image?'<img alt="" class="scene" src="'+esc(game.image)+'" onload="this.parentElement?.classList.add(\'pictured\')" onerror="this.remove()">':""}`;
+  box.classList.remove("pictured");
+  const [open,prev,next]=box.querySelectorAll("button");
+  open.onclick=()=>openDetail(game.id);
+  if(next){
+    prev.onclick=()=>move(-1);next.onclick=()=>move(1);
+    let start;
+    box.ontouchstart=e=>start=e.touches[0].clientX;
+    box.ontouchend=e=>{const dx=e.changedTouches[0].clientX-start;if(Math.abs(dx)>55)move(dx>0?-1:1)};
+  }
+}
 function renderResults(){
   const meta=document.getElementById("resultmeta"),grid=document.getElementById("results");
   const personal=state.vibe==="foryou"&&!state.q.trim();
@@ -751,6 +792,7 @@ function renderResults(){
   else if(personal||terms.length)games.sort((a,b)=>recommendationScore(b,profile)-recommendationScore(a,profile));
   else if(state.source==="sample"&&active.client&&!state.q.trim())games.sort(active.client);
   if(surprise)games=games.slice(0,12);
+  spotlight(games);
   const hint=personal&&!Array.from(profile.values()).some(entry=>entry.weight>0)?" · Add games to Played to tune picks":"";
   meta.textContent=`${state.source==="live"?"Live catalog":"Starter catalog"} · ${terms.length?"Vibe matches":active.label} · ${games.length} shown${hint}`;
   if(state.source==="live")meta.insertAdjacentHTML("beforeend",' <span>· Data by <a href="https://rawg.io/" target="_blank" rel="noopener noreferrer">RAWG</a></span>');

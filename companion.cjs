@@ -42,7 +42,7 @@ function playlist(file) {
     });
   return { items };
 }
-function scan(base) {
+function scan(base, report) {
   const cfg = read(p.join(base, "retroarch.cfg"));
   const resolve = (s) =>
     p.resolve(
@@ -62,7 +62,8 @@ function scan(base) {
     .sort();
   const dir = folder("playlist_directory", "playlists"),
     games = [],
-    seen = new Set();
+    seen = new Set(), roots = new Map();
+  const unresolved=new Map(), volumes=new Map();
   let missing = 0,
     skipped = 0;
   for (const file of fs
@@ -70,29 +71,63 @@ function scan(base) {
     .filter((x) => /\.lpl$/i.test(x) && !/^content_/i.test(x))) {
     try {
       const list = playlist(p.join(dir, file));
-      for (const g of list.items) {
+      for (const g of list.items) try {
         if (!g?.path || /^(?:\\\\|\/\/|[a-z]{2,}:)/i.test(g.path)) continue;
-        const local = resolve(g.path.split("#")[0]),
+        const local = resolve(g.path.replace(/\.(zip|7z)#.*$/i, ".$1")),
           key = local.toLowerCase();
         if (seen.has(key)) continue;
         if (!fs.statSync(local, { throwIfNoEntry: false })?.isFile()) {
+          const volume=p.parse(local).root;
+          if(!volumes.has(volume)) volumes.set(volume,fs.existsSync(volume));
+          if(!unresolved.has(key))unresolved.set(key,{
+            path:local,playlists:[],status:!volumes.get(volume)?"Drive unavailable":
+              fs.existsSync(p.dirname(local))?"File missing":"Folder missing"
+          });
+          unresolved.get(key).playlists.push(file);
           missing++;
           continue;
         }
         seen.add(key);
         const system = p.basename(g.db_name || file).replace(/\.lpl$/i, "");
-        const title = p.basename(g.label || p.parse(local).name);
+        const title = String(g.label || p.parse(local).name);
         const raw = [g.core_path, list.default_core_path].find(
           (v) => v && v !== "DETECT",
         );
         const core = raw ? p.basename(raw).replace(/_libretro\.dll$/i, "") : "";
         games.push([system, title, core]);
-      }
+        const parent=p.dirname(local), ext=p.extname(local).toLowerCase();
+        if (!/(?:^|[\\/])(?:roms|retro-roms-best-set|WebLibrary Games)[\\/]/i.test(parent) || !ext) continue;
+        if (!roots.has(parent)) roots.set(parent,new Map());
+        const kinds=roots.get(parent);
+        kinds.set(ext,kinds.has(ext)&&kinds.get(ext)!==system ? null : system);
+      } catch { skipped++; }
     } catch {
       skipped++;
     }
   }
-  return { games, cores, missing, skipped };
+  const safe=/^\.(?:zip|7z|chd|cue|gdi|rvz|gcm|iso|wbfs|cso|pbp|wua|nes|sfc|smc|gb|gbc|gba|n64|z64|v64|md|gen|sms|gg|a26|a52|a78|pce|ngp|ngc|ws|wsc|nds|col|vec|int|min|vb|fds|d64|lnx|jag|32x|m3u)$/i;
+  const visited=new Set();
+  function collect(dir,kinds,depth) {
+    if (depth>5 || visited.has(dir) || visited.size>=10000) return;
+    visited.add(dir);
+    try {
+      if(fs.lstatSync(dir).isSymbolicLink())return;
+      for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+        if(entry.isSymbolicLink() || /^(?:\.|bios\b|firmware\b|saves?\b|system\b|samples\b)/i.test(entry.name)) continue;
+        const file=p.join(dir,entry.name),key=file.toLowerCase();
+        if(entry.isDirectory()){if(!roots.has(file))collect(file,kinds,depth+1);continue}
+        const {name,ext}=p.parse(entry.name);
+        if(!entry.isFile()||seen.has(key)||!safe.test(ext)||fs.existsSync(file+'.aria2'))continue;
+        const system=kinds.get(ext.toLowerCase()) || 'Unclassified';
+        seen.add(key);
+        games.push([system,name,'','file']);
+      }
+    } catch { skipped++; }
+  }
+  for(const [dir,kinds] of roots)collect(dir,kinds,0);
+  const issues=[...unresolved.values()];
+  if(report) report(issues,missing);
+  return { games, cores, missing:issues.length, missingReferences:missing, skipped };
 }
 function seal(code, data) {
   const iv = c.randomBytes(12),
@@ -321,7 +356,20 @@ async function run() {
           }
         }
       }
-      const data = scan(root);
+      const data = scan(root,(issues,count)=>{
+        try {
+          const path=p.join(home,"Missing games.txt");
+          const raw=["Web Library  |  Playlist recovery",issues.length+" unique unavailable paths in "+count+" playlist entries",
+            "Updated automatically when your PC syncs. Reconnect drives or restore files at the paths below.",
+            ...issues.sort((a,b)=>a.status.localeCompare(b.status)||a.path.localeCompare(b.path)).map(x=>
+              "\r\n"+x.status+"   |   "+x.playlists.join(", ")+"\r\n"+x.path)
+          ].join("\r\n");
+          if(!fs.existsSync(path)||read(path)!==raw){
+            const temp=path+"."+c.randomUUID()+".tmp";
+            fs.writeFileSync(temp,raw,{flag:"wx"});fs.renameSync(temp,path);
+          }
+        }catch{console.warn("Could not update playlist recovery report");}
+      });
       if (dirs) {
         data.ready = pendingImports(dirs).map(({id,system,file,core}) => [id,system,file,core || ""]);
         const nesCore = knownCore(dirs, "NES");

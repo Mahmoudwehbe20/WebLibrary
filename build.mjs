@@ -7,6 +7,7 @@ for (const asset of [
   "media-viewer.css",
   "retro.css",
   "polish.css",
+  "console.css",
   "desktop-downloads.css",
   "desktop-downloads.js",
   "retro-console-formats.json",
@@ -75,7 +76,9 @@ catalog[wiiUId] = wiiUTitles.map(name => {
     wiiUText(info.rating), null, wiiUId, cover];
 });
 const index = [];
+const art = JSON.parse(gunzipSync(await readFile("art-map.gz")));
 for (const [id, rows] of Object.entries(catalog)) {
+  rows.forEach((row,i)=>{if(art[id]?.[i])row[11]=art[id][i]});
   await writeFile("dist/retro/" + id + ".json", JSON.stringify(rows));
   rows.forEach((row, i) => index.push([row[0], +id, i, row[2], row[3], row[6], row[8], Boolean(row[10])]));
 }

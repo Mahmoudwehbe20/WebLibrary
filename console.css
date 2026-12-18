@@ -1,0 +1,43 @@
+#app .wordmark{letter-spacing:-.6px;font-weight:700}
+#app .wordmark svg{color:var(--sage)}
+#app header,body nav{backdrop-filter:blur(22px) saturate(150%)}
+#app .gear{background:var(--elev);border-radius:50%}
+#app :focus-visible,#wl-inbox-screen :focus-visible{outline:2px solid var(--sage);outline-offset:2px}
+#app .arcade:not([hidden]){display:flex}
+.arcade{position:relative;isolation:isolate;align-items:center;overflow:hidden;min-height:154px;padding:20px;border:1px solid #abffde3b;border-radius:22px;background:radial-gradient(circle at 81% 38%,#47a895 0%,transparent 45%),linear-gradient(120deg,#112137 26%,#165361);color:white;margin-bottom:14px}
+.arcade:before,.arcade:after{content:"";position:absolute;z-index:-2;pointer-events:none}
+.arcade:before{inset:0;background:repeating-radial-gradient(circle at 80% 50%,transparent 0 19px,#d8ffda35 20px 21px,transparent 22px 30px);mask-image:linear-gradient(90deg,transparent 20%,black)}
+.arcade:after{width:50%;height:160%;top:-38%;left:55%;transform:skewX(-25deg);background:linear-gradient(90deg,#92ffdc25 0 10%,transparent 10% 13%,#92ffdc22 13% 16%,transparent 16%)}
+#app .arcade h2{font:750 clamp(40px,9vw,64px)/1 var(--display);margin:10px 0;letter-spacing:-2px;color:white}
+.arcade small{font:700 10px/1.25 var(--body);letter-spacing:1.65px;color:#a2f4cb}
+.arcade span{font:500 13px var(--body);color:#dbf4ff}
+.pad-art{position:absolute;right:0;width:min(46%,255px);top:49%;transform:translateY(-50%);filter:drop-shadow(2px 14px 9px #06152880);z-index:-1}
+#spotlight{margin:14px 16px 0;min-height:184px}
+#spotlight>div{width:61%}
+#app #spotlight h2{font-size:clamp(22px,5.9vw,35px);line-height:1.08;letter-spacing:-.65px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;text-wrap:balance;margin:9px 0 16px}
+.scene{position:absolute;inset:0 0 0 auto;width:78%;height:100%;object-fit:cover;mask-image:linear-gradient(90deg,transparent,#0005 34%,#000 74%);z-index:-1}
+.pictured .pad-art{display:none}
+.playbar{display:flex;gap:6px}
+.playbar button{display:grid;place-items:center;background:#0a1d31ad;border:1px solid #ffffff40;border-radius:50%;width:36px;height:36px;font:22px/1 var(--body);padding:0;color:white}
+.playbar .details{border:none;background:#a2f4cb;color:#10271f;width:auto;border-radius:30px;padding-inline:14px;white-space:nowrap;font:700 13px var(--body)}
+.platforms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr));gap:8px}
+#view-retro .platforms .retro-line{padding:13px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(115deg,color-mix(in srgb,var(--sage) 7%,var(--panel)),var(--panel))}
+.platform-icon,.retro-cover{background:linear-gradient(135deg,#284453,#142539);border-radius:10px;box-shadow:inset 0 0 0 1px #ffffff15;font:800 16px var(--display);color:#abf5de;overflow:hidden}
+.platform-icon{flex:0 0 54px;height:48px;display:grid;place-items:center;letter-spacing:-.6px}
+.platforms :nth-child(3n+2) .platform-icon{color:#ffd492;background:linear-gradient(135deg,#583d42,#2e2537)}
+.platforms :nth-child(3n) .platform-icon{color:#c1cbff;background:linear-gradient(135deg,#393b6b,#242542)}
+#app .card{overflow:hidden;border-radius:18px}
+#app .cover .ph{background:radial-gradient(ellipse at 70% 0,#97ffcf27,transparent 62%),repeating-linear-gradient(135deg,#ffffff06 0 1px,transparent 1px 13px);color:var(--muted)}
+#wl-review-form>* ,#wl-inbox-review select{max-width:100%;min-width:0;color:var(--text);background:var(--elev);border:1px solid var(--line);padding:11px;border-radius:12px}
+#wl-review-form input{flex:1 1 150px}
+@media(max-width:375px){#app .arcade{padding:14px}.arcade small{font-size:9px;letter-spacing:1px}.arcade span{font-size:11px}.playbar button{flex-shrink:0}}
+@media(prefers-reduced-motion:no-preference){
+@keyframes liftIn{from{transform:translateY(7px);opacity:.4}}
+@keyframes hovering{to{transform:translateY(-54%) rotate(3deg)}}
+.arcade,.scene,#app section,.platforms{animation:liftIn .26s ease-out}
+.pad-art{animation:hovering 4s ease-in-out infinite alternate}
+#app .platforms button,#app .card,#app .playbar button{transition:transform .18s,border-color .18s,box-shadow .18s}
+#app .platforms button:is(:focus-visible,:hover),#app .card:hover{transform:translateY(-2px);border-color:var(--sage);box-shadow:0 7px 20px #02091044}
+#app .playbar button:active,#app .platforms button:active{transform:scale(.97)}
+}
+#view-retro .arcade small{font:700 10px var(--body);color:#a2f4cb} .arcade .pad-art{overflow:visible;right:1%}

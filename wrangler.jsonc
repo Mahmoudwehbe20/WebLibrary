@@ -8,6 +8,6 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/games", "/api/achievements","/api/inventory"]
+    "run_worker_first": ["/api/news", "/api/games", "/api/achievements","/api/inventory"]
   }
 }

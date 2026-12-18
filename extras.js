@@ -78,6 +78,9 @@ function readLibraryBackup(data) {
       addedAt: Number.isFinite(entry.addedAt) ? entry.addedAt : Date.now(),
       game: {
         id: game.id, name: game.name,
+        steam: Number.isSafeInteger(game.steam)&&game.id===10000000000+game.steam ? game.steam : undefined,
+        positive: Number.isFinite(game.positive)?game.positive:null,
+        released: /^\d{4}-\d{2}-\d{2}$/.test(game.released)?game.released:null,
         retro: Number.isSafeInteger(game.retro) && game.retro>0 ? game.retro : undefined,
         credits: textList(game.credits),
         year: Number.isInteger(game.year) ? game.year : null,
@@ -267,7 +270,8 @@ function gameStoreLinks(game, details = {}) {
 
 async function fetchGameInfo(game) {
   if (!game.slug && starterFor(game)?.id === game.id) return {};
-  const url = catalogURL({ game: game.id });
+  if(game.steam&&game._desc)return {description:game._desc};
+  const url = catalogURL(game.steam?{steam:game.steam}:{ game: game.id });
   if (!url) return {};
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(9000) });

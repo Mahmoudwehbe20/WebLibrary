@@ -206,6 +206,10 @@
 
   <section id="view-discover">
     <div id="spotlight" class="arcade" hidden></div>
+    <section id="game-news" aria-label="Gaming news" hidden>
+      <div class="story-head"><h2>Gaming news</h2><button aria-label="Previous story" onclick="newsStep(-1)">‹</button><button aria-label="Next story" onclick="newsStep(1)">›</button></div>
+      <div id="stories"></div>
+    </section>
     <div class="bar">
       <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9aa380" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
         <input id="q" placeholder="Search games" autocomplete="off"></div>
@@ -338,7 +342,7 @@
   </div></div>
 
 <link rel="stylesheet" href="desktop-downloads.css?version=6">
-<link rel="stylesheet" href="console.css?v=2">
+<link rel="stylesheet" href="console.css?v=3">
 <template id="gamepad-art">
 <svg class="pad-art" viewBox="-15 0 280 222" aria-hidden="true">
  <defs>
@@ -361,7 +365,7 @@
 
 <script src="desktop-downloads.js?version=17"></script>
 <script src="retro.js?version=25"></script>
-<script src="extras.js?version=15"></script>
+<script src="extras.js?version=16"></script>
 <script src="wallpapers.js?version=5"></script>
 <link rel="stylesheet" href="media-viewer.css?version=1">
 <script defer src="media-viewer.js?version=1"></script>
@@ -454,7 +458,7 @@ const SHELVES={
   played:{label:"Played",short:"Played",color:"var(--played)"},
   dropped:{label:"Dropped",short:"Dropped",color:"var(--dropped)"}
 };
-const DEF_FILTERS=()=>({minRating:0,minMc:0,minYear:1980,maxYear:2026,single:false,coop:false,multi:false,local:false,esrb:[],genres:[],platforms:[]});
+const DEF_FILTERS=()=>({minRating:0,minMc:0,minYear:1980,maxYear:new Date().getFullYear(),single:false,coop:false,multi:false,local:false,esrb:[],genres:[],platforms:[]});
 const state={view:"discover",q:"",libQ:"",dataSourceUrl:"",source:"sample",lastFetch:[],shelves:{},filters:DEF_FILTERS(),libFilter:"all",detailGame:null,familyKid:false,spinMode:"wife",familyPick:null,page:1,hasMore:false,loading:false,count:0,vibe:"trending",surpriseOffset:0,mood:"",spinMood:"",coverMode:"flagged",hiddenCovers:[],spinHistory:{wife:[],family:[]}};
 
 function fromRawg(x){return{id:x.id,name:x.name,slug:x.slug,year:x.released?+String(x.released).slice(0,4):null,rating:x.rating||0,metacritic:x.metacritic??null,
@@ -634,9 +638,9 @@ function mergeGames(...lists){
 }
 const VIBES={
   foryou:{label:"For You",ordering:"-added",days:0},
-  trending:{label:"Trending",ordering:"-added",days:540,client:(a,b)=>(b.rating-a.rating)},
-  new:{label:"New",ordering:"-released",days:160,client:(a,b)=>((b.year||0)-(a.year||0))},
-  top:{label:"Top Rated",ordering:"-metacritic",days:540,client:(a,b)=>((b.metacritic||0)-(a.metacritic||0))},
+  trending:{label:"Trending",ordering:"-added",days:30,client:null},
+  new:{label:"New",ordering:"-released",days:90,client:(a,b)=>((b.year||0)-(a.year||0))},
+  top:{label:"Top Rated",ordering:"-metacritic",days:0,client:(a,b)=>((b.metacritic||0)-(a.metacritic||0))},
   surprise:{label:"Surprise",ordering:"-added",days:0,client:null}
 };
 function isoDaysAgo(d){return new Date(Date.now()-d*864e5).toISOString().slice(0,10)}
@@ -656,9 +660,9 @@ function discoveryRequests(page,terms){
   const personalized=state.vibe==="foryou"&&!state.q.trim();
   const explore=personalized||terms.length>0;
   const genres=f.genres.map(genreSlug).join(",");
-  const base={page,page_size:40,search:state.q.trim(),parent_platforms:platformIds(),genres,
+  const base={page,feed:state.dataSourceUrl?undefined:state.vibe,page_size:40,search:state.q.trim(),parent_platforms:platformIds(),genres,
     ordering:v.ordering};
-  if(f.minYear>1980||f.maxYear<2026)base.dates=`${f.minYear}-01-01,${f.maxYear}-12-31`;
+  if(f.minYear>1980||f.maxYear<new Date().getFullYear())base.dates=`${f.minYear}-01-01,${f.maxYear}-12-31`;
   else if(!state.q.trim()&&!explore&&v.days)base.dates=`${isoDaysAgo(v.days)},${todayISO()}`;
   if(f.minMc)base.metacritic=`${f.minMc},100`;
   if(!explore)return [base];
@@ -676,7 +680,7 @@ async function fetchCatalog(params,signal){
     if(!r.ok)return null;
     const d=await r.json();
     if(!Array.isArray(d.results))return null;
-    return {games:d.results.map(fromRawg),hasNext:!!d.next};
+    return {games:d.source==="Steam"?d.results:d.results.map(fromRawg),provider:d.source==="Steam"?"Steam":"RAWG",hasNext:!!d.next,checked:d.checked||Date.now()};
   }catch(e){return null}
 }
 let discoverLoad=null;
@@ -692,6 +696,8 @@ async function discoverPage(page){
   state.hasMore=results.some(result=>result.hasNext);
   if(results.length){
     state.source="live";
+    state.provider=results[0].provider;
+    state.checked=results[0].checked;
     state.lastFetch=mergeGames(state.lastFetch,...results.map(result=>result.games));
   }else if(page===1){
     state.source="sample";
@@ -703,6 +709,8 @@ async function discoverPage(page){
 function loadFirst(){
   if(discoverLoad)discoverLoad.abort();
   discoverLoad=new AbortController();
+  lastCatalog=Date.now();
+  spotlight([]);
   state.lastFetch=[];state.hasMore=false;
   document.getElementById("vibeq").value=state.mood;
   return discoverPage(1);
@@ -731,14 +739,14 @@ function passAll(g){const f=state.filters;
 function filterAll(list){return list.filter(passAll)}
 function filterClientOnly(list){return list.filter(passClientOnly)}
 function coverHTML(g){const grad=gradFor(g.name);const img=gameImage(g,true);
-  return `<div class="cover" style="background:${grad}"><div class="ph">${esc(initials(g.name))}</div>${img}<div class="ratingchip">${g.rating?`★ ${g.rating.toFixed(1)}`:"Unrated"}</div></div>`}
-function modePills(g){if(g.retro)return esc(g.platforms[0]);return (isLocal(g)?'<span class="modepill local">Local</span>':"")+(isCoop(g)?'<span class="modepill coop">Co-op</span>':"")+(isMulti(g)?'<span class="modepill multi">MP</span>':"")||'<span class="modepill">Solo</span>'}
+  return `<div class="cover" style="background:${grad}"><div class="ph">${esc(initials(g.name))}</div>${img}<div class="ratingchip">${g.steam&&Number.isFinite(g.positive)?g.positive+"% positive":g.rating?`★ ${g.rating.toFixed(1)}`:"Unrated"}</div></div>`}
+function modePills(g){if(g.retro)return esc(g.platforms[0]);return (isLocal(g)?'<span class="modepill local">Local</span>':"")+(isCoop(g)?'<span class="modepill coop">Co-op</span>':"")+(isMulti(g)?'<span class="modepill multi">MP</span>':"")||(g.steam&&!g.tags.includes("singleplayer")?"":'<span class="modepill">Solo</span>')}
 function gameCard(g,reason=""){const sh=state.shelves[g.id];
   const spine=sh?`<div class="spine" style="background:${SHELVES[sh.status].color}"></div>`:"";
   const tag=sh?`<div class="shelftag" style="background:${SHELVES[sh.status].color};color:#161a10">${SHELVES[sh.status].short}</div>`:"";
   return `<div class="card" onclick="openDetail(${g.id})">${spine}<div style="position:relative">${coverHTML(g)}${tag}</div>
     <div class="cardbody"><div class="cardtitle">${esc(g.name)}</div>
-      <div class="stat"><span>${g.year||"—"}</span>${g.metacritic?`<span>MC ${g.metacritic}</span>`:""}${g.esrb?`<span class="esrb">${g.esrb}</span>`:""}</div>
+      <div class="stat"><span>${esc(g.steam&&g.released?g.released:g.year||"—")}</span>${g.metacritic?`<span>MC ${g.metacritic}</span>`:""}${g.esrb?`<span class="esrb">${g.esrb}</span>`:""}</div>
       <div class="modes">${modePills(g)}</div>${reason?`<div class="match-reason">${esc(reason)}</div>`:""}</div></div>`}
 
 function loadingRow(){return `<div class="empty" style="grid-column:1/-1"><div class="big">Loading…</div>Pulling games from the catalog.</div>`}
@@ -751,61 +759,122 @@ function discoveryGames(){
   const terms=parseMood(state.mood);
   const personal=state.vibe==="foryou"&&!state.q.trim();
   const recommendations=state.vibe==="surprise"&&!state.q.trim()||personal;
-  const guided=personal||terms.length>0;
-  const candidates=guided||recommendations?mergeGames(state.lastFetch,SAMPLE):state.lastFetch;
+
+  const candidates=state.provider==="Steam"&&(state.q.trim()||state.filters.platforms.length&&recommendations)?mergeGames(state.lastFetch,SAMPLE):state.lastFetch;
   const query=normalize(state.q);
   return candidates.filter(game=>
-    (state.source==="live"&&state.lastFetch.includes(game)?passClientOnly(game):passAll(game))&&
+    (state.source==="live"&&state.provider!=="Steam"&&state.lastFetch.includes(game)?passClientOnly(game):passAll(game))&&
     (!query||(state.source==="live"&&state.lastFetch.includes(game))||normalize(game.name).includes(query))&&
     (!recommendations||!onShelf(game))&&moodMatches(game,terms)
   );
 }
-let featureIndex=0;
+const motion=matchMedia("(prefers-reduced-motion: reduce)");
+let featureIndex=Math.floor(Math.random()*8), featured=[], paused=motion.matches, lastSlide=0;
 function spotlight(games){
   const box=document.getElementById("spotlight");
   box.hidden=!games.length||!!state.q.trim()||!!state.mood.trim();
+  featured=games.slice(0,10);
   if(box.hidden){box.replaceChildren();return}
-  const set=games.slice(0,8);
-  const move=n=>{featureIndex=(featureIndex+n+set.length)%set.length;spotlight(games)};
-  const game=set[featureIndex%set.length];
-  box.innerHTML=`<div><small>SPOTLIGHT &nbsp; / &nbsp; 0${featureIndex%set.length+1}</small><h2>${esc(game.name)}</h2><div class="playbar"><button class="details">View game</button>${set.length>1?'<button aria-label="Previous game">‹</button><button aria-label="Next game">›</button>':""}</div></div>${document.getElementById("gamepad-art").innerHTML}${!coverBlocked(game)&&game.image?'<img alt="" class="scene" src="'+esc(game.image)+'" onload="this.parentElement?.classList.add(\'pictured\')" onerror="this.remove()">':""}`;
+  featureIndex%=featured.length;
+  drawFeature();
+}
+function stepFeature(n){
+  if(!featured.length)return;
+  featureIndex=(featureIndex+n+featured.length)%featured.length;
+  drawFeature();
+}
+function drawFeature(){
+  const box=document.getElementById("spotlight");
+  const game=featured[featureIndex],art=game.scene||game.image;
+  lastSlide=Date.now();
+  const active=box.contains(document.activeElement)?document.activeElement.getAttribute("aria-label"):null;
+  const label=state.source==="sample"?"Offline picks":VIBES[state.vibe].label;
   box.classList.remove("pictured");
-  const [open,prev,next]=box.querySelectorAll("button");
+  box.innerHTML=`<div><small>${esc(label.toUpperCase())} &nbsp; / &nbsp; ${featureIndex+1} OF ${featured.length}</small><h2>${esc(game.name)}</h2><div class="playbar"><button class="details" aria-label="View game">View game</button>${featured.length>1?'<button aria-label="Previous game">‹</button><button aria-label="Next game">›</button><button class="pause-slide" aria-label="Toggle rotation" aria-pressed="'+paused+'">'+(paused?'▶':'Ⅱ')+'</button>':""}</div></div>${document.getElementById("gamepad-art").innerHTML}${!coverBlocked(game)&&art?'<img alt="" class="scene" src="'+esc(art)+'" onload="this.parentElement?.classList.add(\'pictured\')" onerror="this.remove()">':""}`;
+  const [open,prev,next,toggle]=box.querySelectorAll("button");
   open.onclick=()=>openDetail(game.id);
   if(next){
-    prev.onclick=()=>move(-1);next.onclick=()=>move(1);
+    prev.onclick=()=>stepFeature(-1);next.onclick=()=>stepFeature(1);
+    toggle.onclick=()=>{paused=!paused;drawFeature();if(!paused)box.querySelector(".pause-slide").blur()};
     let start;
-    box.ontouchstart=e=>start=e.touches[0].clientX;
-    box.ontouchend=e=>{const dx=e.changedTouches[0].clientX-start;if(Math.abs(dx)>55)move(dx>0?-1:1)};
+    box.ontouchstart=e=>start=e.touches[0];
+    box.ontouchend=e=>{if(!start)return;const dx=e.changedTouches[0].clientX-start.clientX;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(e.changedTouches[0].clientY-start.clientY))stepFeature(dx>0?-1:1)};
   }
+  if(active)[open,prev,next,toggle].find(b=>b?.getAttribute("aria-label")===active)?.focus({preventScroll:true});
 }
+let lastNews=0,lastCatalog=0,fetchingNews=false;
+const refreshEvery=15*60*1000;
+async function refreshNews(){
+  if(fetchingNews)return;
+  const rail=document.getElementById("stories"),wrap=document.getElementById("game-news");
+  fetchingNews=true;lastNews=Date.now();
+  try{
+    const r=await fetch("/api/news",{signal:AbortSignal.timeout(10000)});
+    if(!r.ok)throw Error();
+    const {items}=await r.json();
+    if(!items?.length)throw Error();
+    const time=t=>new Date(t).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+    const links=items.filter(s=>/^https:\/\//.test(s.url)).map((s,i)=>`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><span><b>${esc(s.source)}</b> · ${esc(time(s.time))}</span><strong>${esc(s.title)} ↗</strong></a>`).join("");
+    if(rail.dataset.latest!==items[0].url||rail.children.length!==items.length){
+      rail.innerHTML=links;rail.dataset.latest=items[0].url;rail.scrollLeft=0;
+    }
+    wrap.hidden=false;
+  }catch{if(!rail.children.length)wrap.hidden=true}
+  finally{fetchingNews=false}
+}
+function newsStep(direction){
+ const rail=document.getElementById("stories");
+ const dx=rail.firstElementChild?.offsetWidth+10;
+ rail.scrollTo({left:direction>0&&rail.scrollLeft+rail.clientWidth>=rail.scrollWidth-3?0:direction<0&&rail.scrollLeft<3?rail.scrollWidth:rail.scrollLeft+direction*dx,behavior:motion.matches?"instant":"smooth"});
+}
+function refreshHome(){
+  if(document.hidden||state.view!=="discover"||document.querySelector(".sheet.show,dialog[open]"))return;
+  if(Date.now()-lastNews>=refreshEvery)refreshNews();
+  if(!state.loading&&!state.q.trim()&&!state.mood.trim()&&scrollY<100&&Date.now()-lastCatalog>=refreshEvery)restartDiscover();
+}
+setInterval(()=>{
+  const box=document.getElementById("spotlight");
+  if(document.hidden||state.view!=="discover"||paused||box.hidden||featured.length<2||Date.now()-lastSlide<8500||box.getBoundingClientRect().bottom<100||box.matches(":focus-within")||document.querySelector(".sheet.show,dialog[open]"))return;
+  stepFeature(1);
+},1000);
+setInterval(refreshHome,60000);
+document.addEventListener("visibilitychange",refreshHome);
+window.addEventListener("pageshow",e=>{if(e.persisted)refreshHome()});
 function renderResults(){
   const meta=document.getElementById("resultmeta"),grid=document.getElementById("results");
   const personal=state.vibe==="foryou"&&!state.q.trim();
   const surprise=state.vibe==="surprise"&&!state.q.trim();
   const terms=parseMood(state.mood);
   const active=VIBES[state.vibe];
+  document.getElementById("game-news").classList.toggle("searching",!!state.q.trim()||!!state.mood.trim());
   if(state.loading&&!state.lastFetch.length){meta.textContent="";grid.innerHTML=loadingRow();return}
   let games=discoveryGames();
   const profile=personal||surprise||terms.length?tasteProfile():new Map();
   if(surprise)games.sort((a,b)=>surpriseScore(b,profile)-surpriseScore(a,profile));
   else if(personal||terms.length)games.sort((a,b)=>recommendationScore(b,profile)-recommendationScore(a,profile));
-  else if(state.source==="sample"&&active.client&&!state.q.trim())games.sort(active.client);
+  else if(!state.q.trim()&&state.vibe==="new")games=state.source==="sample"?[]:games.sort((a,b)=>String(b.released||b.year).localeCompare(String(a.released||a.year)));
+  else if(!state.q.trim()&&state.vibe==="top")games=state.provider==="Steam"&&state.source==="live"?games.sort((a,b)=>b.positive-a.positive||b.ratingsCount-a.ratingsCount):games.filter(g=>g.metacritic).sort(active.client);
   if(surprise)games=games.slice(0,12);
   spotlight(games);
   const hint=personal&&!Array.from(profile.values()).some(entry=>entry.weight>0)?" · Add games to Played to tune picks":"";
-  meta.textContent=`${state.source==="live"?"Live catalog":"Starter catalog"} · ${terms.length?"Vibe matches":active.label} · ${games.length} shown${hint}`;
-  if(state.source==="live")meta.insertAdjacentHTML("beforeend",' <span>· Data by <a href="https://rawg.io/" target="_blank" rel="noopener noreferrer">RAWG</a></span>');
+  const context=state.q.trim()?"Search results":terms.length?"Vibe matches":state.provider==="Steam"?({trending:"Steam bestsellers + recent hits",new:"Recent Steam releases · newest first",top:"Steam positive reviews · 100+ ratings"})[state.vibe]||active.label:active.label;
+  const time=state.checked?new Date(state.checked).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
+  meta.textContent=state.source==="live"?`${context} · ${games.length} shown · ${time}${hint}`:"Live games unavailable · Starter selection";
+  if(state.source==="live"&&state.provider==="RAWG")meta.insertAdjacentHTML("beforeend",' <span>· Data by <a href="https://rawg.io/" target="_blank" rel="noopener noreferrer">RAWG</a></span>');
+  meta.insertAdjacentHTML("beforeend",'<button class="feed-refresh" onclick="refreshNews();restartDiscover()">↻ Refresh</button>');
   const cards=games.map(game=>{
     const match=personal||surprise?tasteMatch(game,profile):null;
     const reason=match?.score>0&&match.reason?`Like ${match.reason}`:terms.length?terms.map(term=>term.label).join(" · "):"";
     return gameCard(game,reason);
   }).join("");
-  const empty=`<div class="empty" style="grid-column:1/-1"><div class="big">No matches here</div>${state.hasMore?"Load more to search deeper in the catalog.":"Try a shorter vibe or loosen a filter."}</div>`;
+  const empty=state.source==="sample"&&state.vibe==="new"&&!state.q.trim()?loadingRow().replace("Loading…","Release feed unavailable").replace("Pulling games from the catalog.","Tap Refresh to try again."):`<div class="empty" style="grid-column:1/-1"><div class="big">No matches here</div>${state.hasMore?"Load more to search deeper in the catalog.":"Try a shorter vibe or loosen a filter."}</div>`;
   grid.innerHTML=(cards||empty)+(state.hasMore?sentinelHTML():"");
   enrichList(games);
 }
-function recommendationScore(game,profile){return quality(game)+tasteMatch(game,profile).score}
+function recommendationScore(game,profile){
+ const daily=(Math.imul(game.id^Math.floor(Date.now()/86400000),2654435761)>>>0)/4294967296;
+ return quality(game)+tasteMatch(game,profile).score+daily*1.25;
+}
 function surpriseScore(game,profile){
   const random=((Math.imul(game.id,2654435761)^state.surpriseOffset)>>>0)%101/35;
   return recommendationScore(game,profile)+random;
@@ -821,7 +890,7 @@ function setMood(mood){
   renderVibes();restartDiscover();
 }
 function setVibe(vibe){
-  state.vibe=vibe;
+  state.vibe=vibe;featureIndex=0;
   if(vibe==="surprise")state.surpriseOffset=Math.floor(Math.random()*0x100000000);
   renderVibes();restartDiscover();
 }
@@ -896,7 +965,7 @@ function renderSpinCard(){
     <div class="famcard">
       <div class="famcover" style="background:${gradFor(g.name)}"><div class="ph">${esc(initials(g.name))}</div>${cov}</div>
       <div class="faminfo"><div class="famtitle">${esc(g.name)}</div>
-        <div class="dmeta">${g.rating?`★ ${g.rating.toFixed(1)}`:"Unrated"}${g.metacritic?`  ·  MC ${g.metacritic}`:""}  ·  ${g.year||"—"}${g.esrb?`  ·  <span class="esrb">${g.esrb}</span>`:""}${g.players?`  ·  ${esc(g.players)} players`:""}<br>${esc(g.genres.join(" · ")||"—")}<br>${esc(g.platforms.slice(0,4).join(" · ")||"")}</div>
+        <div class="dmeta">${g.steam&&Number.isFinite(g.positive)?g.positive+"% positive":g.rating?`★ ${g.rating.toFixed(1)}`:"Unrated"}${g.metacritic?`  ·  MC ${g.metacritic}`:""}  ·  ${g.year||"—"}${g.esrb?`  ·  <span class="esrb">${g.esrb}</span>`:""}${g.players?`  ·  ${esc(g.players)} players`:""}<br>${esc(g.genres.join(" · ")||"—")}<br>${esc(g.platforms.slice(0,4).join(" · ")||"")}</div>
         <div class="modes">${modePills(g)}</div>
         ${reason?`<div class="match-reason">${esc(reason)}</div>`:""}
         <div class="fambtns"><button class="again" onclick="rollSpin()">Roll again</button><button class="add" onclick="openDetail(${g.id})">Add to a shelf</button></div>
@@ -908,14 +977,14 @@ function openDetail(id){let game=(state.view==="spin"&&state.familyPick?.id===id
 function renderDetail(){
   const g=state.detailGame,sh=state.shelves[g.id];
   const aboutOpen=document.getElementById("descwrap")?.open&&document.getElementById("descwrap")?.dataset.game===String(g.id);
-  const modes=g.retro?Retro.metadata(g):[isLocal(g)?"Local":null,isCoop(g)?"Co-op":null,isMulti(g)?"Multiplayer":null].filter(Boolean).join(" · ")||"Single-player";
+  const modes=g.retro?Retro.metadata(g):[isLocal(g)?"Local":null,isCoop(g)?"Co-op":null,isMulti(g)?"Multiplayer":null].filter(Boolean).join(" · ")||(g.steam&&!g.tags.includes("singleplayer")?"":"Single-player");
   const seg=Object.entries(SHELVES).map(([k,v])=>{const on=sh&&sh.status===k;return `<button class="${on?"on":""}" style="${on?`background:${v.color}`:""}" onclick="setShelf(${g.id},'${k}')">${v.short}</button>`}).join("");
   const ur=sh&&sh.userRating||0;const stars=[1,2,3,4,5].map(n=>`<span class="${n<=ur?"on":""}" onclick="setUserRating(${g.id},${n})">★</span>`).join("");
   const cov=gameImage(g);
   document.getElementById("detailbody").innerHTML=`
     <div class="dhead"><div class="dcover" style="background:${gradFor(g.name)}"><div class="ph">${esc(initials(g.name))}</div>${cov}</div>
       <div style="flex:1;min-width:0"><div class="dtitle">${esc(g.name)}</div>
-        <div class="dmeta">${g.rating?`★ ${g.rating.toFixed(1)}`:"Unrated"}${g.metacritic?`  ·  Metacritic ${g.metacritic}`:""}${g.players?`  ·  ${esc(g.players)} players`:""}<br>${g.year||"—"}${g.esrb?`  ·  <span class="esrb">${g.esrb}</span>`:""}<br>${esc(g.genres.join(" · ")||"—")}<br>${modes}<br>${esc(g.platforms.join(" · ")||"")}</div></div></div>
+        <div class="dmeta">${g.steam&&Number.isFinite(g.positive)?g.positive+"% positive":g.rating?`★ ${g.rating.toFixed(1)}`:"Unrated"}${g.metacritic?`  ·  Metacritic ${g.metacritic}`:""}${g.players?`  ·  ${esc(g.players)} players`:""}<br>${g.year||"—"}${g.esrb?`  ·  <span class="esrb">${g.esrb}</span>`:""}<br>${esc(g.genres.join(" · ")||"—")}<br>${modes}<br>${esc(g.platforms.join(" · ")||"")}</div></div></div>
     <div class="store-links" id="game-stores">${g.retro?Retro.links(g):gameStoreLinks(g)}</div>
     ${g.retro?'<div id="ra-game"></div>':""}
     <div class="fgroup"><div class="flabel">On your shelf</div><div class="seg">${seg}</div></div>
@@ -972,9 +1041,9 @@ function renderFilterBody(){
     <div class="fgroup"><div class="flabel">Minimum Metacritic <span class="val">${f.minMc||"any"}</span></div>
       <input type="range" min="0" max="100" step="5" value="${f.minMc}" onchange="setF('minMc',+this.value)"></div>
     <div class="fgroup"><div class="flabel">Released from <span class="val">${f.minYear}</span></div>
-      <input type="range" min="1980" max="2026" step="1" value="${f.minYear}" onchange="setF('minYear',+this.value)"></div>
+      <input type="range" min="1980" max="${new Date().getFullYear()}" step="1" value="${f.minYear}" onchange="setF('minYear',+this.value)"></div>
     <div class="fgroup"><div class="flabel">Released to <span class="val">${f.maxYear}</span></div>
-      <input type="range" min="1980" max="2026" step="1" value="${f.maxYear}" onchange="setF('maxYear',+this.value)"></div>
+      <input type="range" min="1980" max="${new Date().getFullYear()}" step="1" value="${f.maxYear}" onchange="setF('maxYear',+this.value)"></div>
     <div class="fgroup"><div class="flabel">Play modes</div>
       <div class="toggle"><div class="t">Single-player</div><div class="sw ${f.single?"on":""}" onclick="toggleF('single')"></div></div>
       <div class="toggle"><div class="t">Co-op</div><div class="sw ${f.coop?"on":""}" onclick="toggleF('coop')"></div></div>
@@ -995,7 +1064,7 @@ function toggleF(k){state.filters[k]=!state.filters[k];afterFilter()}
 function toggleArr(k,v){const a=state.filters[k];const i=a.indexOf(v);i>=0?a.splice(i,1):a.push(v);afterFilter()}
 
 function clearFilters(){state.filters=DEF_FILTERS();afterFilter()}
-function reflectFilterActive(){const f=state.filters;const on=f.minRating||f.minMc||f.minYear>1980||f.maxYear<2026||f.single||f.coop||f.multi||f.local||f.esrb.length||f.genres.length||f.platforms.length;
+function reflectFilterActive(){const f=state.filters;const on=f.minRating||f.minMc||f.minYear>1980||f.maxYear<new Date().getFullYear()||f.single||f.coop||f.multi||f.local||f.esrb.length||f.genres.length||f.platforms.length;
   ["filterbtn-discover","filterbtn-lib"].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.toggle("active",!!on)})}
 
 function openSettings(){hideImposterSecret();document.getElementById("dsinput").value=state.dataSourceUrl;
@@ -1008,7 +1077,7 @@ async function saveSettings(){state.dataSourceUrl=document.getElementById("dsinp
 function setView(v){if(state.view==="party"&&v!=="party")hideImposterSecret();state.view=v;
   ["discover","retro","spin","party","library"].forEach(x=>{document.getElementById("view-"+x).style.display=v===x?"":"none";
     document.getElementById("tab-"+x).classList.toggle("on",v===x);document.getElementById("nav-"+x).classList.toggle("on",v===x)});
-  if(v==="retro")Retro.open();if(v==="library")renderLibrary();if(v==="party")renderPartyGame();if(v==="discover"&&state.discoverFiltersDirty){state.discoverFiltersDirty=false;restartDiscover()}window.scrollTo(0,0)}
+  if(v==="discover")setTimeout(refreshHome,0);if(v==="retro")Retro.open();if(v==="library")renderLibrary();if(v==="party")renderPartyGame();if(v==="discover"&&state.discoverFiltersDirty){state.discoverFiltersDirty=false;restartDiscover()}window.scrollTo(0,0)}
 function setLibFilter(k){state.libFilter=k;renderLibrary()}
 function showSheet(id){document.getElementById("scrim").classList.add("show");document.getElementById(id).classList.add("show")}
 function closeSheets(){document.getElementById("scrim").classList.remove("show");document.querySelectorAll(".sheet").forEach(s=>s.classList.remove("show"))}
@@ -1086,7 +1155,7 @@ async function rollSpin(){
   initCharades();
   initSpectrum();
   initTruthDare();
-  if(Object.values(state.shelves).some(shelf=>shelf.status==="played"))state.vibe="foryou";
+  refreshNews();
   document.getElementById("q").addEventListener("input",e=>{state.q=e.target.value;debouncedLoad()});
   document.getElementById("vibeq").addEventListener("input",e=>{state.mood=e.target.value;renderVibes();debouncedLoad()});
   document.getElementById("spinvibe").addEventListener("input",e=>{state.spinMood=e.target.value;resetSpin()});

@@ -1,3 +1,4 @@
+import {news,discover,steamDetails} from "./discovery.mjs";
 import {sync} from "./vault.mjs";
 export {Inventory,ProgressFeed} from "./vault.mjs";
 import { achievements } from "./achievements.mjs";
@@ -20,12 +21,16 @@ const catalogResponse = payload =>
 export default {
   async fetch(request, env) {
     const incoming = new URL(request.url);
+    if(incoming.pathname==="/api/news"&&request.method==="GET")return news();
     if(incoming.pathname==="/api/inventory")return sync(request,env);
     if (incoming.pathname === "/api/achievements") return achievements(request);
     if (incoming.pathname !== "/api/games") return env.ASSETS.fetch(request);
     if (request.method !== "GET") {
       return new Response(null, { status: 405, headers: { Allow: "GET" } });
     }
+    const steamId=incoming.searchParams.get("steam");
+    if(steamId)return steamDetails(steamId);
+    if(!incoming.searchParams.has("game")&&(!env.RAWG_KEY||incoming.searchParams.has("feed")))return discover(incoming.searchParams);
     if (!env.RAWG_KEY) return Response.json({ error: "Catalog key unavailable" }, { status: 503 });
 
     const game = incoming.searchParams.get("game");
